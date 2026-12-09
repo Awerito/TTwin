@@ -1,330 +1,110 @@
-# 🏓 TTwin - Table Tennis Digital Twin
+# TTwin
 
-A physics-accurate table tennis simulator built with Rust and Python. The name
-**TTwin** combines **TT** (Table Tennis) + **Twin** (Digital Twin) - a virtual
-replica of real-world table tennis physics.
+A simulator of the flight, bounce and paddle hit of a table tennis ball, with a
+rally between two players that decide each stroke from the ball they receive.
 
-![3D View](https://img.shields.io/badge/3D-Ursina-blue)
-![Physics](https://img.shields.io/badge/Physics-Rust-orange)
-![Python](https://img.shields.io/badge/Bindings-Python%203.12-green)
+The engine is written in Rust and used from Python. Every equation it uses is
+derived, step by step, in [docs/ttsim-physics-notes.pdf](docs/ttsim-physics-notes.pdf).
 
-## Features
+## Run it
 
-- **Real Physics Engine** - Written in Rust for performance
-- **Magnus Effect** - Spin actually curves the ball
-- **Topspin/Backspin/Sidespin** - Different spins behave differently
-- **Table & Net Collision** - Accurate bounce physics
-- **Multiple Viewers** - 2D (pygame) and 3D (Ursina) visualization
-- **Stereo Camera Capture** - 3D tracking via dual-camera phone setup
-- **Slow Motion** - See the physics in detail
-
-## System Overview
-
-```
-┌─────────────────────────┐         ┌─────────────────────────┐
-│   Depth Camera          │   PoE   │        TTwin            │
-│   (OAK-D Pro W PoE)     │ ──────► │   (Physics Simulator)   │
-│                         │         │                         │
-│ • Stereo depth          │         │ • 3D body tracking      │
-│ • RGB 12MP @ 30fps      │         │ • Physics simulation    │
-│ • Factory calibrated    │         │ • Real-time rendering   │
-└─────────────────────────┘         └─────────────────────────┘
-        Luxonis                            PC (Linux)
-```
-
-📷 **Primary Camera:** OAK-D Pro W PoE (see [oak/README.md](oak/README.md))
-
-📱 **Alternative:** [StereoVideoCamera](https://github.com/Awerito/StereoVideoCamera)
-Android app for dual-camera capture (requires manual calibration)
-
-## Quick Start
+Needs [uv](https://docs.astral.sh/uv/) and a Rust toolchain.
 
 ```bash
-# Clone and setup
-git clone https://github.com/Awerito/TTwin
-cd TTwin
-python -m venv env
-source env/bin/activate
-pip install -r requirements.txt
-
-# Build Rust physics engine
-cd tt-core
-maturin develop
-cd ..
-
-# Run 3D viewer
-python viewers/view_3d.py
-
-# Or 2D side view
-python viewers/side_view.py
+uv sync
+uv run python viewer/simulate.py
 ```
 
-## Viewers
+`uv sync` builds the engine. The window shows two players exchanging topspin
+along the diagonal, in a 3D view, a side view and a top view. Right-drag orbits
+the camera, the wheel zooms.
 
-### 3D View (`viewers/view_3d.py`)
+## What is modelled
 
-Full 3D visualization with orbit camera.
+| Part | Model |
+|------|-------|
+| Flight | gravity, drag proportional to speed squared, Magnus force, spin decay, integrated with RK4 at 1 ms |
+| Table, floor | restitution along the normal, Coulomb friction acting on the contact point, which couples speed and spin |
+| Paddle | the same contact rule, on a moving one-sided disc |
+| Net | a rigid wall of regulation height and width |
+| Instant of contact | found inside the time step by bisection |
 
-**Controls:**
-| Key | Action |
-|-----|--------|
-| `SPACE` | Start/restart rally |
-| `R` | Reset simulation |
-| `P` | Pause/unpause |
-| `1-5` | Time scale (0.1x → 2x) |
-| `ESC` | Quit |
+## What is not
 
-**Mouse:**
-| Action | Effect |
-|--------|--------|
-| Right-click + drag | Rotate camera |
-| Scroll | Zoom in/out |
-| Middle-click + drag | Pan |
+- The net has no top edge and does not give. A ball that touches it never
+  crosses.
+- Rubber does not store tangential energy, so a stroke gives less spin than a
+  real one.
+- Restitution does not depend on impact speed.
+- A ball at rest on a surface is not held there. Below 0.15 m/s it is declared
+  settled.
+- A paddle is checked for contact once per frame, so landing points move by a
+  few centimetres with the frame rate.
+- The coefficients of the net are estimates. No measurement of a table tennis
+  ball striking a net was found.
 
-### 2D Side View (`viewers/side_view.py`)
+## The rally
 
-Classic side view for analyzing trajectories.
+Nothing in the rally is scripted. When the ball leaves a paddle, the other
+player runs the engine forward to see where the ball will arrive, then solves
+the contact rule backwards for the paddle direction and velocity that send it
+to the opposite corner over the net (`viewer/player.py`).
 
-**Controls:**
-| Key | Action |
-|-----|--------|
-| `SPACE` | Launch ball |
-| `R` | Reset |
-| `T` | Toggle topspin/backspin |
-| `↑/↓` | Adjust launch angle |
-| `←/→` | Adjust launch speed |
-
-## OAK-D Camera - BlazePose On-Device
-
-Real-time 3D pose tracking using [BlazePose](https://github.com/geaxgx/depthai_blazepose) running **on the Myriad X VPU** (not on CPU).
-
-### Setup
-
-```bash
-# 1. Connect camera to PoE switch
-# 2. Find camera IP (check router or use discover script)
-# 3. Edit oak/config.py with your camera's IP
-# 4. If camera is on different subnet, add secondary IP:
-sudo ip addr add <CAMERA_SUBNET>.1/24 dev <YOUR_INTERFACE>
-
-# 5. Test connection
-python oak/connect.py
-
-# 6. Run pose tracking
-python oak/blazepose_live.py
-```
-
-### Performance
-
-| Model | FPS | FPS with 3D |
-|-------|-----|-------------|
-| Lite  | 26  | 22          |
-| Full  | 20  | 18          |
-| Heavy | 8   | 7           |
-
-### How it works
-
-```
-┌─────────────────────────────────────────────────────┐
-│                   OAK-D Pro W PoE                   │
-│                                                     │
-│  RGB Camera ──► BlazePose ──► Landmarks (33 pts)   │
-│                 (on VPU)                            │
-│  Stereo Cams ──► Depth ──────► 3D reference point  │
-│                                                     │
-└──────────────────────┬──────────────────────────────┘
-                       │ ~3KB/frame (just keypoints)
-                       ▼
-                      PC (visualization only)
-```
-
-All inference runs on-device. PC only receives landmarks, not raw frames.
-
-### Credits
-
-Based on [depthai_blazepose](https://github.com/geaxgx/depthai_blazepose) by geaxgx.
-
-## Phone Stereo Capture (Alternative)
-
-The `capture/` module handles stereo video from a dual-camera phone for 3D tracking.
-
-### Setup
-
-1. Install [StereoVideoCamera](https://github.com/Awerito/StereoVideoCamera) on
-   your Android phone
-2. Connect via USB or WiFi (ADB)
-3. Forward ports: `adb forward tcp:9556 tcp:9556 && adb forward tcp:9557
-   tcp:9557`
-
-### Usage
-
-```bash
-# View stereo feed
-python capture/stereo_receiver.py
-
-# Calibrate cameras (for 3D reconstruction)
-python capture/stereo_calibrate.py --square-size 4.9
-```
-
-See [CLAUDE.md](CLAUDE.md) for detailed calibration instructions.
-
-## Physics Engine
-
-The Rust physics engine (`tt-core`) simulates:
-
-### Ball Dynamics
-```
-Position: x, y, z (meters)
-Velocity: vx, vy, vz (m/s)
-Spin: ωx, ωy, ωz (RPM)
-```
-
-### Forces Applied
-- **Gravity**: -9.81 m/s²
-- **Air Resistance**: Proportional to velocity²
-- **Magnus Force**: F = Cl × (ω × v)
-  - Topspin → ball dips faster
-  - Backspin → ball floats longer
-  - Sidespin → ball curves left/right
-
-### Collision Physics
-- **Table bounce**: Spin transfers to linear velocity
-- **Net collision**: Detected and reported
-- **Spin decay**: Friction reduces spin on bounce
-
-## Python API
+## From Python
 
 ```python
-from tt_physics import Simulation
+import tt_physics as tt
 
-# Create simulation
-sim = Simulation()
-
-# Set ball state
-sim.set_ball_position(-1.0, 1.0, 0.0)  # x, y, z in meters
-sim.set_ball_velocity(5.0, 2.0, 0.0)   # vx, vy, vz in m/s
-sim.set_ball_spin_rpm(0, 0, 3000)      # topspin: positive Z
-
-# Run simulation
-dt = 0.0001  # 0.1ms timestep for accuracy
-for _ in range(10000):
-    sim.step(dt)
-
-    # Get state
-    pos = sim.ball_position()
-    vel = sim.ball_velocity()
-    speed = sim.ball_speed()
-    spin_rpm = sim.ball_spin_rpm()
-
-    # Check collisions
-    collision = sim.last_collision()  # "table", "net", or None
-
-    print(f"Ball at ({pos.x:.2f}, {pos.y:.2f}, {pos.z:.2f})")
-
-# Table info
-half_len, half_wid, height, net_h = sim.table_dimensions()
-surface_y = sim.table_surface_y()  # ~0.76m
+sim = tt.Simulation(tt.BallSpec.standard_40mm(), tt.World())
+sim.set_ball_state(
+    (-1.0, 1.18, 0.0),    # position, m
+    (5.0, 1.0, 0.0),      # velocity, m/s
+    (0.0, 0.0, -314.16),  # spin, rad/s: 3000 rpm of topspin for a ball going +x
+)
+for _ in range(600):
+    events = sim.step(0.001)  # e.g. ["bounce_table"]
+print(sim.ball_position(), sim.ball_velocity(), sim.ball_spin())
 ```
 
-## Project Structure
+Axes: `x` along the table, `y` up, `z` across. The origin is on the floor under
+the centre of the table, so the net is at `x = 0` and the table top at
+`y = 0.76` m.
+
+## Layout
 
 ```
-TTwin/
-├── tt-core/                 # Rust physics engine
-│   ├── Cargo.toml
-│   └── src/
-│       └── lib.rs           # Physics implementation
-├── tt_physics/              # Python package (built by maturin)
-├── viewers/
-│   ├── view_3d.py          # 3D Ursina viewer
-│   ├── side_view.py        # 2D pygame side view
-│   └── dual_view.py        # 2D pygame dual view
-├── oak/                     # OAK-D Pro W PoE + BlazePose on-device
-│   ├── blazepose_live.py   # Main entry point
-│   ├── BlazeposeDepthaiEdge.py # On-device tracker
-│   ├── config.py           # Camera IP configuration
-│   ├── connect.py          # Connection test
-│   ├── models/             # Neural network blobs for VPU
-│   └── README.md           # Setup documentation
-├── capture/                 # Phone stereo capture (alternative)
-│   ├── stereo_receiver.py  # View stereo feed from phone
-│   └── stereo_calibrate.py # Camera calibration
-├── recordings/              # Captured sessions (gitignored)
-├── requirements.txt
-├── CLAUDE.md               # Development notes
-└── README.md
+tt-core/    the engine (Rust)
+tt-py/      Python bindings, module tt_physics
+viewer/     the player and the rally window
+checks/     scripts that compare the engine, the player and the notes
+docs/       the physics notes: PDF, chapter sources, build scripts
+oak/        camera pose tracking, not connected to the simulator
 ```
 
-## Spin Types Explained
-
-| Spin | Axis | Effect |
-|------|------|--------|
-| **Topspin** | +Z (right-hand rule) | Ball dips, bounces forward |
-| **Backspin** | -Z | Ball floats, bounces back |
-| **Sidespin Right** | +Y | Curves right |
-| **Sidespin Left** | -Y | Curves left |
-
-```python
-# Topspin (ball traveling +X direction)
-sim.set_ball_spin_rpm(0, 0, 3000)
-
-# Backspin
-sim.set_ball_spin_rpm(0, 0, -3000)
-
-# Sidespin (curves right)
-sim.set_ball_spin_rpm(0, 3000, 0)
-```
-
-## Development
-
-### Building the Rust Engine
+## Checks
 
 ```bash
-cd tt-core
-maturin develop        # Debug build
-maturin develop -r     # Release build (faster)
+cd tt-core && cargo test --release
+uv run python checks/notes_against_engine.py   # code printed in the notes vs engine
+uv run python checks/stroke_inversion.py       # the solved stroke vs engine
+uv run python checks/rally.py                  # 60 s of rally at several frame rates
 ```
 
-### Running Tests
+## The notes
+
+Eight chapters, each building on the previous one: gravity and a first loop,
+drag, spin, a more accurate step, the bounce, the paddle, contact inside a step,
+and the net. The code printed in them is in `docs/notes/_work/` and runs.
+
+## Camera
+
+`oak/` holds pose tracking for an OAK-D Pro W PoE camera. It does not feed the
+simulator. See [oak/README.md](oak/README.md).
 
 ```bash
-# Test physics
-python viewers/side_view.py
-
-# Test OAK-D camera
-python oak/connect.py
+uv sync --group oak
 ```
-
-## Known Issues
-
-- AMD GPUs require `unlit=True` on all Ursina entities
-- Rally mode needs tuning (paddle collision WIP)
-
-## Roadmap
-
-- [x] Rust physics engine
-- [x] Python bindings
-- [x] 2D viewers (side, dual)
-- [x] 3D viewer
-- [x] Spin physics (Magnus effect)
-- [x] Phone stereo camera capture
-- [x] OAK-D Pro W PoE integration
-- [x] 3D body tracking (BlazePose on-device, ~18fps)
-- [ ] 3D ball tracking
-- [ ] Paddle collision physics
-- [ ] Continuous rally
-- [ ] Player control
-- [ ] Scoring system
-
-## Related Projects
-
-- [StereoVideoCamera](https://github.com/Awerito/StereoVideoCamera) - Android
-app for dual-camera stereo capture
 
 ## License
 
 MIT
-
----
-
-*Built with Rust 🦀 + Python 🐍 + Ursina 🎮*
