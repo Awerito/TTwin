@@ -7,7 +7,7 @@ target/
 # ensures reproducible builds for the physics engine
 # Cargo.lock
 
-# Python (for viewers)
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -34,13 +34,6 @@ build/
 .DS_Store
 Thumbs.db
 
-# Temporary/exploratory scripts
-sanity/
-recordings/
-
-# Calibration images (large, local only)
-capture/calibration_images/
-
 # Environment
 .env
 .env.local
@@ -52,7 +45,6 @@ capture/calibration_images/
 *.task
 .depthai_cached_models/
 oak/models/
-sanity/models/
 
 # Logs
 *.log
