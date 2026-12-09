@@ -1,8 +1,9 @@
 [package]
 name = "tt-py"
 version = "0.1.0"
-edition = "2024"
-description = "Python bindings for tt-core table tennis physics engine"
+edition = "2021"
+description = "Python bindings for the tt-core table tennis physics engine"
+license = "MIT"
 
 [lib]
 name = "tt_physics"

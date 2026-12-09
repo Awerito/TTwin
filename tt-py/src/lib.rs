@@ -1,322 +1,335 @@
-//! Python bindings for tt-core table tennis physics engine.
+//! Python bindings for `tt-core`.
 //!
-//! Provides a simple Python API:
-//!
-//! ```python
-//! from tt_physics import Simulation, Vec3
-//!
-//! sim = Simulation()
-//! sim.set_ball_position(0.0, 0.9, 0.0)
-//! sim.set_ball_velocity(5.0, 2.0, 0.0)
-//!
-//! for _ in range(100):
-//!     sim.step(0.001)
-//!     pos = sim.ball_position()
-//!     print(f"Ball at ({pos.x}, {pos.y}, {pos.z})")
-//! ```
+//! The Python API speaks in plain 3-tuples `(x, y, z)` for vectors: they map
+//! straight onto numpy arrays in the viewer and need no class to learn. The
+//! Rust `Vec3` stays inside the core — this conversion is the one unavoidable
+//! seam between the two languages.
 
 use pyo3::prelude::*;
 
-use tt_core::collision::{CollisionDetector, SimpleResolver};
-use tt_core::forces::TableTennisForces;
-use tt_core::integrator::VelocityVerlet;
-use tt_core::types::{
-    BallProperties, BallState, CollisionTarget, PaddleState, RubberProperties, SurfaceProperties,
-    TableState, Vec3 as CoreVec3,
-};
+use tt_core::ball::{spin as core_spin, BallSpec as CoreBallSpec, BallState};
+use tt_core::integrator::rk4_step;
+use tt_core::paddle::Paddle;
+use tt_core::simulation::{Event, Simulation as CoreSim};
+use tt_core::vector::Vec3;
+use tt_core::world::World as CoreWorld;
 
-/// 3D vector for positions, velocities, etc.
+/// A 3D vector on the Python boundary: a plain `(x, y, z)` tuple.
+type Vec3Tuple = (f64, f64, f64);
+
+fn to_vec3(t: Vec3Tuple) -> Vec3 {
+    Vec3::new(t.0, t.1, t.2)
+}
+
+fn from_vec3(v: Vec3) -> Vec3Tuple {
+    (v.x, v.y, v.z)
+}
+
+fn event_name(event: Option<Event>) -> Option<String> {
+    event.map(|e| {
+        match e {
+            Event::BounceTable => "bounce_table",
+            Event::HitNet => "hit_net",
+            Event::BounceFloor => "bounce_floor",
+            Event::HitPaddle => "hit_paddle",
+        }
+        .to_string()
+    })
+}
+
+/// Fixed physical properties of a ball.
 #[pyclass]
-#[derive(Clone, Copy)]
-pub struct Vec3 {
-    #[pyo3(get, set)]
-    pub x: f64,
-    #[pyo3(get, set)]
-    pub y: f64,
-    #[pyo3(get, set)]
-    pub z: f64,
+#[derive(Clone)]
+struct BallSpec {
+    inner: CoreBallSpec,
 }
 
 #[pymethods]
-impl Vec3 {
+impl BallSpec {
     #[new]
-    fn new(x: f64, y: f64, z: f64) -> Self {
-        Self { x, y, z }
+    fn new(mass: f64, radius: f64, drag_coefficient: f64, cl_max: f64, cl_slope: f64) -> Self {
+        BallSpec {
+            inner: CoreBallSpec {
+                mass,
+                radius,
+                drag_coefficient,
+                cl_max,
+                cl_slope,
+            },
+        }
+    }
+
+    /// The standard ITTF 40 mm 3-star ball (2.7 g).
+    #[staticmethod]
+    fn standard_40mm() -> Self {
+        BallSpec {
+            inner: CoreBallSpec::standard_40mm(),
+        }
+    }
+
+    #[getter]
+    fn mass(&self) -> f64 {
+        self.inner.mass
+    }
+    #[getter]
+    fn radius(&self) -> f64 {
+        self.inner.radius
+    }
+    #[getter]
+    fn drag_coefficient(&self) -> f64 {
+        self.inner.drag_coefficient
+    }
+    #[getter]
+    fn cl_max(&self) -> f64 {
+        self.inner.cl_max
+    }
+    #[getter]
+    fn cl_slope(&self) -> f64 {
+        self.inner.cl_slope
     }
 
     fn __repr__(&self) -> String {
-        format!("Vec3({:.4}, {:.4}, {:.4})", self.x, self.y, self.z)
-    }
-
-    fn magnitude(&self) -> f64 {
-        (self.x * self.x + self.y * self.y + self.z * self.z).sqrt()
-    }
-
-    fn to_tuple(&self) -> (f64, f64, f64) {
-        (self.x, self.y, self.z)
-    }
-}
-
-impl From<CoreVec3> for Vec3 {
-    fn from(v: CoreVec3) -> Self {
-        Self {
-            x: v.x,
-            y: v.y,
-            z: v.z,
-        }
+        format!(
+            "BallSpec(mass={}, radius={}, drag_coefficient={}, cl_max={}, cl_slope={})",
+            self.inner.mass,
+            self.inner.radius,
+            self.inner.drag_coefficient,
+            self.inner.cl_max,
+            self.inner.cl_slope,
+        )
     }
 }
 
-impl From<Vec3> for CoreVec3 {
-    fn from(v: Vec3) -> Self {
-        CoreVec3::new(v.x, v.y, v.z)
-    }
-}
-
-/// Main simulation class.
-///
-/// Handles physics stepping, collision detection, and state management.
+/// The table, its surfaces, and the environment.
 #[pyclass]
-pub struct Simulation {
-    ball: BallState,
-    ball_props: BallProperties,
-    table: TableState,
-    paddles: Vec<PaddleState>,
-    rubber_props: Vec<RubberProperties>,
-    #[allow(dead_code)] // Will be used when full material loading is implemented
-    surface_props: SurfaceProperties,
-    forces: TableTennisForces,
-    detector: CollisionDetector,
-    time: f64,
-    last_collision: Option<String>,
+#[derive(Clone)]
+struct World {
+    inner: CoreWorld,
+}
+
+#[pymethods]
+impl World {
+    /// An ITTF world. `air_density` and `gravity` override the defaults
+    /// (sea-level air at 20 °C, 9.81 m/s²) — useful for play at altitude.
+    #[new]
+    #[pyo3(signature = (air_density=None, gravity=None))]
+    fn new(air_density: Option<f64>, gravity: Option<f64>) -> Self {
+        let mut inner = CoreWorld::ittf();
+        if let Some(rho) = air_density {
+            inner.air_density = rho;
+        }
+        if let Some(g) = gravity {
+            inner.gravity = g;
+        }
+        World { inner }
+    }
+
+    /// `(half_length, half_width, table_height, net_height)`, all in metres.
+    fn table_dimensions(&self) -> (f64, f64, f64, f64) {
+        let t = self.inner.table;
+        (t.half_length, t.half_width, t.height, t.net_height)
+    }
+
+    /// How far the net extends beyond each side line, m.
+    #[getter]
+    fn net_overhang(&self) -> f64 {
+        self.inner.table.net_overhang
+    }
+
+    #[getter]
+    fn air_density(&self) -> f64 {
+        self.inner.air_density
+    }
+    #[getter]
+    fn gravity(&self) -> f64 {
+        self.inner.gravity
+    }
+}
+
+/// One sampled point of a trajectory.
+#[pyclass]
+#[derive(Clone)]
+struct Sample {
+    #[pyo3(get)]
+    t: f64,
+    #[pyo3(get)]
+    pos: Vec3Tuple,
+    #[pyo3(get)]
+    vel: Vec3Tuple,
+    #[pyo3(get)]
+    spin: Vec3Tuple,
+    /// `"bounce_table"`, `"hit_net"`, `"bounce_floor"`, or `None`.
+    #[pyo3(get)]
+    event: Option<String>,
+}
+
+#[pymethods]
+impl Sample {
+    fn __repr__(&self) -> String {
+        format!(
+            "Sample(t={:.4}, pos={:?}, event={:?})",
+            self.t, self.pos, self.event
+        )
+    }
+}
+
+/// A table tennis ball-flight simulation.
+#[pyclass]
+struct Simulation {
+    inner: CoreSim,
 }
 
 #[pymethods]
 impl Simulation {
-    /// Create a new simulation with default settings.
     #[new]
-    fn new() -> Self {
-        Self {
-            ball: BallState::at_rest(CoreVec3::new(0.0, 0.9, 0.0)),
-            ball_props: BallProperties::default(),
-            table: TableState::ittf_regulation(),
-            paddles: vec![],
-            rubber_props: vec![],
-            surface_props: SurfaceProperties::default(),
-            forces: TableTennisForces::default(),
-            detector: CollisionDetector::default(),
-            time: 0.0,
-            last_collision: None,
+    fn new(ball: BallSpec, world: World) -> Self {
+        Simulation {
+            inner: CoreSim::new(ball.inner, world.inner),
         }
+    }
+
+    /// Set the launch state. `pos`, `vel`, `spin` are each `(x, y, z)`
+    /// tuples; build `spin` with `topspin()` / `backspin()` / `sidespin_*()`.
+    fn set_ball_state(&mut self, pos: Vec3Tuple, vel: Vec3Tuple, spin: Vec3Tuple) {
+        self.inner
+            .set_ball_state(to_vec3(pos), to_vec3(vel), to_vec3(spin));
+    }
+
+    /// Register a paddle — a hitting face at `pos` with unit `normal`.
+    /// Returns its index, which `set_paddle` takes to move it.
+    fn add_paddle(&mut self, pos: Vec3Tuple, normal: Vec3Tuple) -> usize {
+        self.inner
+            .add_paddle(Paddle::new(to_vec3(pos), to_vec3(normal)))
+    }
+
+    /// Update a paddle's pose and swing velocity for the current instant.
+    fn set_paddle(
+        &mut self,
+        index: usize,
+        pos: Vec3Tuple,
+        normal: Vec3Tuple,
+        vel: Vec3Tuple,
+    ) {
+        self.inner
+            .set_paddle(index, to_vec3(pos), to_vec3(normal), to_vec3(vel));
+    }
+
+    /// Run for `duration` seconds. Returns the trajectory as a list of
+    /// `Sample`, taken every `sample_dt` seconds plus one at each collision.
+    /// The loop releases the GIL, so other Python threads keep running.
+    fn simulate(&mut self, py: Python<'_>, duration: f64, sample_dt: f64) -> Vec<Sample> {
+        let raw = py.allow_threads(|| self.inner.simulate(duration, sample_dt));
+        raw.into_iter()
+            .map(|s| Sample {
+                t: s.t,
+                pos: from_vec3(s.state.pos),
+                vel: from_vec3(s.state.vel),
+                spin: from_vec3(s.state.spin),
+                event: event_name(s.event),
+            })
+            .collect()
+    }
+
+    /// Advance the live simulation by `dt` seconds (real-time stepping).
+    /// Returns the names of any collisions that occurred during the step.
+    fn step(&mut self, dt: f64) -> Vec<String> {
+        self.inner
+            .step(dt)
+            .into_iter()
+            .map(|e| event_name(Some(e)).expect("event always has a name"))
+            .collect()
+    }
+
+    /// Current ball position (x, y, z).
+    fn ball_position(&self) -> Vec3Tuple {
+        from_vec3(self.inner.state().pos)
+    }
+
+    /// Current ball velocity (x, y, z) in m/s.
+    fn ball_velocity(&self) -> Vec3Tuple {
+        from_vec3(self.inner.state().vel)
+    }
+
+    /// Current ball spin (x, y, z) in rad/s.
+    fn ball_spin(&self) -> Vec3Tuple {
+        from_vec3(self.inner.state().spin)
     }
 
     /// Current simulation time in seconds.
     #[getter]
     fn time(&self) -> f64 {
-        self.time
+        self.inner.time()
     }
 
-    /// Get ball position as Vec3.
-    fn ball_position(&self) -> Vec3 {
-        self.ball.pos.into()
-    }
-
-    /// Get ball velocity as Vec3.
-    fn ball_velocity(&self) -> Vec3 {
-        self.ball.vel.into()
-    }
-
-    /// Get ball spin as Vec3 (rad/s).
-    fn ball_spin(&self) -> Vec3 {
-        self.ball.spin.into()
-    }
-
-    /// Get ball speed in m/s.
-    fn ball_speed(&self) -> f64 {
-        self.ball.vel.magnitude()
-    }
-
-    /// Get ball spin magnitude in rad/s.
-    fn ball_spin_magnitude(&self) -> f64 {
-        self.ball.spin.magnitude()
-    }
-
-    /// Get ball spin in RPM (more intuitive).
-    fn ball_spin_rpm(&self) -> f64 {
-        self.ball.spin.magnitude() * 60.0 / (2.0 * std::f64::consts::PI)
-    }
-
-    /// Set ball position.
-    fn set_ball_position(&mut self, x: f64, y: f64, z: f64) {
-        self.ball.pos = CoreVec3::new(x, y, z);
-    }
-
-    /// Set ball velocity.
-    fn set_ball_velocity(&mut self, vx: f64, vy: f64, vz: f64) {
-        self.ball.vel = CoreVec3::new(vx, vy, vz);
-    }
-
-    /// Set ball spin in rad/s.
-    fn set_ball_spin(&mut self, wx: f64, wy: f64, wz: f64) {
-        self.ball.spin = CoreVec3::new(wx, wy, wz);
-    }
-
-    /// Set ball spin from RPM (more intuitive).
-    fn set_ball_spin_rpm(&mut self, wx_rpm: f64, wy_rpm: f64, wz_rpm: f64) {
-        let factor = 2.0 * std::f64::consts::PI / 60.0;
-        self.ball.spin = CoreVec3::new(wx_rpm * factor, wy_rpm * factor, wz_rpm * factor);
-    }
-
-    /// Add a paddle to the simulation.
-    ///
-    /// Returns the paddle index.
-    fn add_paddle(
-        &mut self,
-        x: f64,
-        y: f64,
-        z: f64,
-        normal_x: f64,
-        normal_y: f64,
-        normal_z: f64,
-    ) -> usize {
-        let paddle = PaddleState::new(
-            CoreVec3::new(x, y, z),
-            CoreVec3::new(normal_x, normal_y, normal_z),
-            CoreVec3::ZERO,
-            "default".to_string(),
-        );
-        self.paddles.push(paddle);
-        self.rubber_props.push(RubberProperties::default());
-        self.paddles.len() - 1
-    }
-
-    /// Update paddle position and orientation.
-    fn set_paddle(
-        &mut self,
-        index: usize,
-        x: f64,
-        y: f64,
-        z: f64,
-        normal_x: f64,
-        normal_y: f64,
-        normal_z: f64,
-        vel_x: f64,
-        vel_y: f64,
-        vel_z: f64,
-    ) {
-        if index < self.paddles.len() {
-            self.paddles[index].pos = CoreVec3::new(x, y, z);
-            self.paddles[index].normal = CoreVec3::new(normal_x, normal_y, normal_z).normalized();
-            self.paddles[index].vel = CoreVec3::new(vel_x, vel_y, vel_z);
-        }
-    }
-
-    /// Get table surface Y coordinate.
-    fn table_surface_y(&self) -> f64 {
-        self.table.surface_y()
-    }
-
-    /// Get table dimensions as (half_length, half_width, height, net_height).
-    fn table_dimensions(&self) -> (f64, f64, f64, f64) {
-        (
-            self.table.half_length,
-            self.table.half_width,
-            self.table.height,
-            self.table.net_height,
-        )
-    }
-
-    /// Check if ball is over the table.
-    fn ball_over_table(&self) -> bool {
-        self.table.is_over_table(self.ball.pos.x, self.ball.pos.z)
-    }
-
-    /// Get last collision type (if any): "table", "net", "paddle:N", or None.
-    fn last_collision(&self) -> Option<String> {
-        self.last_collision.clone()
-    }
-
-    /// Reset the simulation.
-    fn reset(&mut self) {
-        self.ball = BallState::at_rest(CoreVec3::new(0.0, 0.9, 0.0));
-        self.time = 0.0;
-        self.last_collision = None;
-    }
-
-    /// Advance simulation by dt seconds.
-    ///
-    /// Handles physics integration and collision detection/resolution.
-    fn step(&mut self, dt: f64) {
-        self.last_collision = None;
-
-        // Check for collisions
-        if let Some(collision) = self.detector.detect(
-            &self.ball,
-            &self.ball_props,
-            &self.table,
-            &self.paddles,
-            dt,
-        ) {
-            // Advance to collision point
-            self.ball = CollisionDetector::advance_to_collision(&self.ball, &collision);
-            self.time += collision.time;
-
-            // Resolve collision
-            self.ball = SimpleResolver::resolve(&self.ball, &self.ball_props, &collision);
-
-            // Record collision type
-            self.last_collision = Some(match collision.target {
-                CollisionTarget::Table => "table".to_string(),
-                CollisionTarget::Net => "net".to_string(),
-                CollisionTarget::Paddle(i) => format!("paddle:{}", i),
-                CollisionTarget::None => "none".to_string(),
-            });
-
-            // Continue with remaining time
-            let remaining = dt - collision.time;
-            if remaining > 1e-6 {
-                let result =
-                    VelocityVerlet::step(&self.ball, &self.ball_props, &self.forces, remaining);
-                self.ball = result.state;
-                self.time += remaining;
-            }
-        } else {
-            // No collision - normal physics step
-            let result = VelocityVerlet::step(&self.ball, &self.ball_props, &self.forces, dt);
-            self.ball = result.state;
-            self.time += dt;
-        }
-    }
-
-    /// Run multiple steps at once (more efficient).
-    fn step_n(&mut self, dt: f64, steps: usize) {
-        for _ in 0..steps {
-            self.step(dt);
-        }
-    }
-
-    /// Get current state as dict for easy inspection.
-    fn state_dict(&self) -> PyResult<PyObject> {
-        Python::with_gil(|py| {
-            let dict = pyo3::types::PyDict::new(py);
-            dict.set_item("time", self.time)?;
-            dict.set_item("ball_x", self.ball.pos.x)?;
-            dict.set_item("ball_y", self.ball.pos.y)?;
-            dict.set_item("ball_z", self.ball.pos.z)?;
-            dict.set_item("ball_vx", self.ball.vel.x)?;
-            dict.set_item("ball_vy", self.ball.vel.y)?;
-            dict.set_item("ball_vz", self.ball.vel.z)?;
-            dict.set_item("ball_speed", self.ball.vel.magnitude())?;
-            dict.set_item("ball_spin_rpm", self.ball_spin_rpm())?;
-            Ok(dict.into())
-        })
+    /// Whether the ball has come to rest on a surface.
+    fn settled(&self) -> bool {
+        self.inner.settled()
     }
 }
 
-/// Python module definition.
+/// Spin vector (rad/s) for a ball travelling in +x. `rpm` is positive.
+/// Topspin makes the shot dip.
+#[pyfunction]
+fn topspin(rpm: f64) -> Vec3Tuple {
+    from_vec3(core_spin::topspin(rpm))
+}
+
+/// Backspin spin vector — the shot floats (the "heavy"/cut ball).
+#[pyfunction]
+fn backspin(rpm: f64) -> Vec3Tuple {
+    from_vec3(core_spin::backspin(rpm))
+}
+
+/// Sidespin curving the shot toward +z.
+#[pyfunction]
+fn sidespin_right(rpm: f64) -> Vec3Tuple {
+    from_vec3(core_spin::sidespin_right(rpm))
+}
+
+/// Sidespin curving the shot toward -z.
+#[pyfunction]
+fn sidespin_left(rpm: f64) -> Vec3Tuple {
+    from_vec3(core_spin::sidespin_left(rpm))
+}
+
+/// The zero spin vector.
+#[pyfunction]
+fn no_spin() -> Vec3Tuple {
+    from_vec3(core_spin::none())
+}
+
+/// Flight alone: the ball state `(pos, vel, spin)` after `duration` seconds
+/// in the air, with no table, net, floor or paddle in the way.
+#[pyfunction]
+fn flight(
+    ball: BallSpec,
+    world: World,
+    pos: Vec3Tuple,
+    vel: Vec3Tuple,
+    spin: Vec3Tuple,
+    duration: f64,
+) -> (Vec3Tuple, Vec3Tuple, Vec3Tuple) {
+    let mut state = BallState::new(to_vec3(pos), to_vec3(vel), to_vec3(spin));
+    let mut remaining = duration;
+    while remaining > 1e-12 {
+        let dt = remaining.min(1e-3);
+        state = rk4_step(&state, &ball.inner, &world.inner, dt);
+        remaining -= dt;
+    }
+    (from_vec3(state.pos), from_vec3(state.vel), from_vec3(state.spin))
+}
+
 #[pymodule]
 fn tt_physics(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_class::<Vec3>()?;
+    m.add_class::<BallSpec>()?;
+    m.add_class::<World>()?;
+    m.add_class::<Sample>()?;
     m.add_class::<Simulation>()?;
+    m.add_function(wrap_pyfunction!(topspin, m)?)?;
+    m.add_function(wrap_pyfunction!(backspin, m)?)?;
+    m.add_function(wrap_pyfunction!(sidespin_right, m)?)?;
+    m.add_function(wrap_pyfunction!(sidespin_left, m)?)?;
+    m.add_function(wrap_pyfunction!(no_spin, m)?)?;
+    m.add_function(wrap_pyfunction!(flight, m)?)?;
     Ok(())
 }
