@@ -3,14 +3,19 @@ requires = ["maturin>=1.0,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "tt-physics"
-version = "0.1.0"
-description = "Table tennis physics engine"
-requires-python = ">=3.8"
-classifiers = [
-    "Programming Language :: Rust",
-    "Programming Language :: Python :: Implementation :: CPython",
-]
+name = "tt-py"
+requires-python = ">=3.12"
+dynamic = ["version"]
 
 [tool.maturin]
 features = ["pyo3/extension-module"]
+
+[tool.uv]
+# uv rebuilds this package when any of these files changes
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "src/**/*.rs" },
+    { file = "../tt-core/Cargo.toml" },
+    { file = "../tt-core/src/**/*.rs" },
+]

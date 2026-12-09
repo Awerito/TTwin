@@ -1,0 +1,27 @@
+[project]
+name = "ttwin"
+version = "0.1.0"
+description = "Table tennis ball physics simulator"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "raylib==5.5.0.4",
+    "tt-py",
+]
+
+[dependency-groups]
+# what oak/ imports; installed with `uv sync --group oak`
+oak = [
+    "depthai>=2.10,<3.0",
+    "open3d",
+    "opencv-python",
+    "python-dotenv",
+    "torch",
+]
+
+[tool.uv]
+# a set of scripts, not an installable package
+package = false
+
+[tool.uv.sources]
+tt-py = { path = "tt-py" }
