@@ -12,7 +12,7 @@ use crate::collision::{self, SurfaceKind};
 use crate::integrator::rk4_step;
 use crate::paddle::Paddle;
 use crate::vector::Vec3;
-use crate::world::{Surface, World};
+use crate::world::World;
 
 /// Internal integration step. RK4 at 1 ms is well within accuracy for a
 /// table tennis trajectory; collision times are refined far finer by bisection.
@@ -203,26 +203,20 @@ impl Simulation {
             ) {
                 Some(c) => {
                     let at = rk4_step(&self.state, &self.ball, &self.world, c.time);
-                    // table/net/floor are static; a paddle carries its own
-                    // (e, μ) and swing velocity into the resolution. The
-                    // paddle has drifted by `vel * c.time` up to the impact.
-                    let (surface, surface_vel) = match c.kind {
-                        SurfaceKind::Table => (self.world.table_surface, Vec3::ZERO),
-                        SurfaceKind::Net => (self.world.net_surface, Vec3::ZERO),
-                        SurfaceKind::Floor => (self.world.floor_surface, Vec3::ZERO),
+                    // Table, net and floor are hard surfaces at rest. A paddle
+                    // has its own rule and its swing velocity.
+                    let hard = |surface| {
+                        collision::resolve(&at, &self.ball, &surface, c.normal, Vec3::ZERO)
+                    };
+                    let resolved = match c.kind {
+                        SurfaceKind::Table => hard(self.world.table_surface),
+                        SurfaceKind::Net => hard(self.world.net_surface),
+                        SurfaceKind::Floor => hard(self.world.floor_surface),
                         SurfaceKind::Paddle(i) => {
                             let p = self.paddles[i];
-                            (
-                                Surface {
-                                    restitution: p.restitution,
-                                    friction: p.friction,
-                                },
-                                p.vel,
-                            )
+                            collision::resolve_rubber(&at, &self.ball, &p.rubber, c.normal, p.vel)
                         }
                     };
-                    let resolved =
-                        collision::resolve(&at, &self.ball, &surface, c.normal, surface_vel);
                     // Nudge clear of the surface so the next gap is positive.
                     self.state = BallState {
                         pos: resolved.pos + c.normal * 1e-6,

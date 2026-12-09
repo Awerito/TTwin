@@ -15,10 +15,11 @@
 //! coefficients. The normal impulse applies the restitution `e`; the
 //! tangential impulse is Coulomb friction (`|J_t| ≤ μ|J_n|`) coupled to spin
 //! through the contact point. Spin changes via the angular impulse `r_c × J_t`.
+//! The rubber of a paddle has its own rule, `resolve_rubber`.
 
 use crate::ball::{BallSpec, BallState};
 use crate::integrator::rk4_step;
-use crate::paddle::Paddle;
+use crate::paddle::{Paddle, Rubber};
 use crate::vector::Vec3;
 use crate::world::{Surface, World};
 
@@ -237,6 +238,51 @@ pub fn resolve(
     )
 }
 
+/// Resolve a hit on the rubber of a paddle moving at `paddle_vel`.
+///
+/// Three rules, each on one part of the motion relative to the paddle:
+///
+/// - Along the normal, restitution `e = e_0 + e_1·|v_n|` falls with the
+///   approach speed.
+/// - Along the face, the rubber reverses the slip `u` of the contact point to
+///   `-e_t·u`, with `e_t = e_t0 + e_t1·|u|`. The impulse that does it is
+///   `-(2/5)·m·(1 + e_t)·u`, and it has no Coulomb cap.
+/// - The spin about the normal is multiplied by `e_s`.
+pub fn resolve_rubber(
+    state: &BallState,
+    ball: &BallSpec,
+    rubber: &Rubber,
+    normal: Vec3,
+    paddle_vel: Vec3,
+) -> BallState {
+    let n = normal;
+    let m = ball.mass;
+    let r = ball.radius;
+
+    let v = state.vel - paddle_vel;
+    let omega = state.spin;
+
+    let v_n = v.dot(n);
+    if v_n >= 0.0 {
+        // Already separating — nothing to resolve.
+        return *state;
+    }
+
+    let restitution = rubber.restitution_at_rest + rubber.restitution_slope * v_n.abs();
+    let jn = -m * (1.0 + restitution) * v_n;
+
+    let r_c = n * (-r);
+    let v_contact = v + omega.cross(r_c);
+    let slip = v_contact - n * v_contact.dot(n);
+    let slip_returned = rubber.return_at_rest + rubber.return_slope * slip.norm();
+    let jt = slip * (-(2.0 * m / 5.0) * (1.0 + slip_returned));
+
+    let impulse = n * jn + jt;
+    let spin = omega + r_c.cross(jt) / ball.inertia();
+    let twist_lost = n * ((1.0 - rubber.twist_kept) * spin.dot(n));
+    BallState::new(state.pos, state.vel + impulse / m, spin - twist_lost)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -323,17 +369,12 @@ mod tests {
 
     #[test]
     fn moving_paddle_drives_the_ball() {
-        use crate::paddle::Paddle;
         let b = ball();
         // A ball drifting slowly toward -x; a paddle facing +x swings into it.
         let state = BallState::new(Vec3::ZERO, Vec3::new(-1.0, 0.0, 0.0), Vec3::ZERO);
         let mut paddle = Paddle::new(Vec3::new(-b.radius, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0));
         paddle.vel = Vec3::new(8.0, 0.0, 0.0);
-        let surface = Surface {
-            restitution: paddle.restitution,
-            friction: paddle.friction,
-        };
-        let out = resolve(&state, &b, &surface, paddle.normal, paddle.vel);
+        let out = resolve_rubber(&state, &b, &paddle.rubber, paddle.normal, paddle.vel);
         assert!(
             out.vel.x > 1.0,
             "paddle should drive the ball forward, got {}",
@@ -370,5 +411,35 @@ mod tests {
                       Some(c) if c.kind == SurfaceKind::Net),
             "a ball a clear radius above the net must sail over it",
         );
+    }
+
+    #[test]
+    fn rubber_reverses_the_slip_and_gives_topspin() {
+        // Chapter-style case: no spin, 5 m/s arriving, vertical paddle swung
+        // 3 m/s into the ball and 4 m/s upward.
+        let b = ball();
+        let state = BallState::new(Vec3::ZERO, Vec3::new(-5.0, 0.0, 0.0), Vec3::ZERO);
+        let out = resolve_rubber(
+            &state, &b, &Rubber::measured(), Vec3::new(1.0, 0.0, 0.0), Vec3::new(3.0, 4.0, 0.0),
+        );
+        // e = 0.878 - 0.020*8 = 0.718, e_t = 0.819 - 0.010*4 = 0.779
+        assert!((out.vel.x - (-5.0 + 1.718 * 8.0)).abs() < 1e-9);
+        assert!((out.vel.y - 0.4 * 1.779 * 4.0).abs() < 1e-9);
+        assert!((out.spin.z - (-30.0 * 1.779 * 4.0)).abs() < 1e-6);
+        // slip seen from the paddle went from -4 to +0.779*4
+        let slip_after = out.vel.y - 4.0 + out.spin.cross(Vec3::new(-b.radius, 0.0, 0.0)).y;
+        assert!((slip_after - 0.779 * 4.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn rubber_brakes_spin_about_the_normal() {
+        let state = BallState::new(
+            Vec3::ZERO, Vec3::new(-5.0, 0.0, 0.0), Vec3::new(100.0, 0.0, 0.0),
+        );
+        let out = resolve_rubber(
+            &state, &ball(), &Rubber::measured(), Vec3::new(1.0, 0.0, 0.0), Vec3::ZERO,
+        );
+        assert!((out.spin.x - 80.5).abs() < 1e-9);
+        assert!((out.vel.x - 0.778 * 5.0).abs() < 1e-9);
     }
 }

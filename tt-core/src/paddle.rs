@@ -1,14 +1,43 @@
 //! The paddle: a moving surface that strikes the ball.
 //!
 //! Modelled as a flat circular disk with a position, a facing normal, and a
-//! velocity (the swing). A ball-paddle hit is resolved by the *same* impulse
-//! model as the table — evaluated in the paddle's moving frame — so the swing
-//! drives the ball and the rubber's friction brushes spin onto it. There is
-//! no separate paddle-collision physics.
+//! velocity (the swing). A ball-paddle hit is resolved in the paddle's moving
+//! frame by `collision::resolve_rubber`, with the coefficients of its `Rubber`.
 
 use serde::{Deserialize, Serialize};
 
 use crate::vector::Vec3;
+
+/// The rubber of a paddle, as five fitted coefficients.
+///
+/// Values and model from Conti et al., "Physics Models for Sim-to-Real
+/// Transfer in Professional-Level Robot Table Tennis", arXiv:2606.28805,
+/// Table IV. They belong to the rubber, blade and ball measured there.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Rubber {
+    /// Normal restitution at zero approach speed, `e_0`.
+    pub restitution_at_rest: f64,
+    /// Change of normal restitution per m/s of approach speed, `e_1`, s/m.
+    pub restitution_slope: f64,
+    /// Fraction of the slip returned at zero slip speed, `e_t0`.
+    pub return_at_rest: f64,
+    /// Change of that fraction per m/s of slip speed, `e_t1`, s/m.
+    pub return_slope: f64,
+    /// Fraction of the spin about the normal that survives the hit, `e_s`.
+    pub twist_kept: f64,
+}
+
+impl Rubber {
+    pub fn measured() -> Self {
+        Rubber {
+            restitution_at_rest: 0.878,
+            restitution_slope: -0.020,
+            return_at_rest: 0.819,
+            return_slope: -0.010,
+            twist_kept: 0.805,
+        }
+    }
+}
 
 /// A paddle: a circular hitting face with a position, orientation and swing.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -22,24 +51,19 @@ pub struct Paddle {
     pub vel: Vec3,
     /// Radius of the disk, m (a real blade is ~0.08 m in half-width).
     pub radius: f64,
-    /// Coefficient of restitution of the rubber.
-    pub restitution: f64,
-    /// Coulomb friction of the rubber — high friction is what grips spin.
-    pub friction: f64,
+    /// The rubber of the hitting face.
+    pub rubber: Rubber,
 }
 
 impl Paddle {
-    /// A paddle with a typical inverted-rubber blade, at rest.
-    ///
-    /// `restitution` and `friction` are estimates for a fast, grippy rubber.
+    /// A paddle with the measured rubber, at rest.
     pub fn new(pos: Vec3, normal: Vec3) -> Self {
         Paddle {
             pos,
             normal: normal.normalized(),
             vel: Vec3::ZERO,
             radius: 0.08,
-            restitution: 0.85,
-            friction: 0.80,
+            rubber: Rubber::measured(),
         }
     }
 
