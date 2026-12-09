@@ -1,0 +1,539 @@
+<title>ttsim Physics Notes</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+/>
+<style>
+  /* Layout: one reading column of lecture notes; numbered equations sit in a two-track row (math | number). */
+  :root {
+    --bg: #f7f8fa;
+    --surface: #ffffff;
+    --fg: #1a2230;
+    --muted: #5b6678;
+    --line: #d5dae2;
+    --accent: #1c5fa5;
+    --accent-bg: #e9f1fa;
+    --force: #c23a2b;
+    --spin: #a8640f;
+    --assume-bg: #fbf3e4;
+    --ex-bg: #eef0f3;
+    --air: #5a8fb0;
+    --ball: #f6b26b;
+    --table: #2a7d4f;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12161d;
+      --surface: #1a2029;
+      --fg: #e4e8ee;
+      --muted: #9aa5b5;
+      --line: #2e3744;
+      --accent: #6cb0f0;
+      --accent-bg: #17283b;
+      --force: #f07a6a;
+      --spin: #e3a54a;
+      --assume-bg: #2a2416;
+      --ex-bg: #1e242d;
+      --air: #7fb2d0;
+      --ball: #d9903f;
+      --table: #4caf7a;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12161d;
+    --surface: #1a2029;
+    --fg: #e4e8ee;
+    --muted: #9aa5b5;
+    --line: #2e3744;
+    --accent: #6cb0f0;
+    --accent-bg: #17283b;
+    --force: #f07a6a;
+    --spin: #e3a54a;
+    --assume-bg: #2a2416;
+    --ex-bg: #1e242d;
+    --air: #7fb2d0;
+    --ball: #d9903f;
+    --table: #4caf7a;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.6;
+  }
+  .page {
+    max-width: 75%;
+    margin: 0 auto;
+    padding-block: 2.5rem 5rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  @media (max-width: 800px) {
+    .page {
+      max-width: 100%;
+    }
+  }
+  h1,
+  h2,
+  h3,
+  .lbl,
+  .no,
+  figcaption,
+  th,
+  .toc,
+  text {
+    font-family: var(--sans);
+  }
+  h1 {
+    font-size: 2.1rem;
+    line-height: 1.15;
+    margin: 0 0 0.4rem;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  .sub {
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 1rem;
+    margin: 0 0 1.5rem;
+  }
+  h2 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+    margin: 3.2rem 0 0.8rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  h2 .n,
+  h3 .n {
+    color: var(--accent);
+    margin-right: 0.5em;
+    font-variant-numeric: tabular-nums;
+  }
+  h3 {
+    font-size: 1.12rem;
+    margin: 2rem 0 0.5rem;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+  p {
+    margin: 0.7rem 0;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  a:hover,
+  a:focus-visible {
+    text-decoration: underline;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+  }
+  .toc {
+    font-size: 0.95rem;
+    columns: 2 16rem;
+    column-gap: 2rem;
+    padding: 0;
+    margin: 1rem 0 0;
+    list-style: none;
+  }
+  .toc li {
+    margin: 0.15rem 0;
+    break-inside: avoid;
+  }
+  .toc .n {
+    color: var(--muted);
+    display: inline-block;
+    width: 1.6em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .eq {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    margin: 0.4rem 0;
+    scroll-margin-top: 1rem;
+  }
+  .eq .m {
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-width: 0;
+  }
+  .eq .no {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .eq:target {
+    background: var(--accent-bg);
+    outline: 6px solid var(--accent-bg);
+  }
+  mjx-container[display="true"] {
+    margin: 0.55em 0 !important;
+  }
+
+  .box {
+    border: 1px solid var(--line);
+    padding: 0.7rem 1rem 0.5rem;
+    margin: 1.2rem 0;
+  }
+  .box .lbl {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 0.2rem;
+  }
+  .result {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+  .result .lbl {
+    color: var(--accent);
+  }
+  .assume {
+    background: var(--assume-bg);
+    border: 1px dashed var(--spin);
+  }
+  .assume .lbl {
+    color: var(--spin);
+  }
+  .example {
+    background: var(--ex-bg);
+  }
+  .example .lbl {
+    color: var(--muted);
+  }
+  .box ol {
+    padding-left: 1.3rem;
+    margin: 0.4rem 0;
+  }
+
+  figure {
+    margin: 1.6rem 0;
+  }
+  .fig {
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  .fig svg {
+    display: block;
+    margin: 0 auto;
+    min-width: 520px;
+    width: 100%;
+    max-width: 820px;
+    height: auto;
+  }
+  figcaption {
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    margin-top: 0.5rem;
+  }
+  figcaption b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  svg text {
+    font-size: 13px;
+    fill: var(--fg);
+  }
+  svg .it {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 15px;
+  }
+  .s-ink {
+    stroke: var(--fg);
+  }
+  .f-ink {
+    fill: var(--fg);
+  }
+  .s-mute {
+    stroke: var(--muted);
+  }
+  svg text.f-mute,
+  .f-mute {
+    fill: var(--muted);
+  }
+  .s-acc {
+    stroke: var(--accent);
+  }
+  svg text.f-acc,
+  .f-acc {
+    fill: var(--accent);
+  }
+  .s-force {
+    stroke: var(--force);
+  }
+  svg text.f-force,
+  .f-force {
+    fill: var(--force);
+  }
+  .s-spin {
+    stroke: var(--spin);
+  }
+  svg text.f-spin,
+  .f-spin {
+    fill: var(--spin);
+  }
+  .s-air {
+    stroke: var(--air);
+  }
+  svg text.f-air,
+  .f-air {
+    fill: var(--air);
+  }
+  .s-table {
+    stroke: var(--table);
+  }
+  .f-table {
+    fill: var(--table);
+  }
+  .f-ball {
+    fill: var(--ball);
+  }
+  .f-none {
+    fill: none;
+  }
+  .dash {
+    stroke-dasharray: 5 4;
+  }
+  .dot {
+    stroke-dasharray: 2 4;
+  }
+
+  .tbl {
+    overflow-x: auto;
+    margin: 1.2rem 0;
+  }
+  table {
+    border-collapse: collapse;
+    font-size: 0.92rem;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 0.35rem 0.7rem 0.35rem 0;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+    border-bottom: 1.5px solid var(--fg);
+  }
+  .flow {
+    list-style: none;
+    padding: 0;
+    margin: 1.2rem 0;
+    counter-reset: s;
+    font-family: var(--sans);
+    font-size: 0.95rem;
+  }
+  .flow li {
+    counter-increment: s;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 0.55rem 0.8rem 0.55rem 2.6rem;
+    margin: 0 0 0.5rem;
+    position: relative;
+  }
+  .flow li::before {
+    content: counter(s);
+    position: absolute;
+    left: 0.8rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .flow .ref {
+    color: var(--muted);
+  }
+</style>
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <marker
+      id="a-ink"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
+    >
+      <path d="M0 0 L10 5 L0 10 z" class="f-ink" />
+    </marker>
+    <marker
+      id="a-acc"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto-start-reverse"
+    >
+      <path d="M0 0 L10 5 L0 10 z" class="f-acc" />
+    </marker>
+    <marker
+      id="a-force"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="6"
+      markerHeight="6"
+      orient="auto-start-reverse"
+    >
+      <path d="M0 0 L10 5 L0 10 z" class="f-force" />
+    </marker>
+    <marker
+      id="a-spin"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="6"
+      markerHeight="6"
+      orient="auto-start-reverse"
+    >
+      <path d="M0 0 L10 5 L0 10 z" class="f-spin" />
+    </marker>
+    <marker
+      id="a-air"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="6"
+      markerHeight="6"
+      orient="auto-start-reverse"
+    >
+      <path d="M0 0 L10 5 L0 10 z" class="f-air" />
+    </marker>
+    <marker
+      id="a-mute"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="6"
+      markerHeight="6"
+      orient="auto-start-reverse"
+    >
+      <path d="M0 0 L10 5 L0 10 z" class="f-mute" />
+    </marker>
+  </defs>
+</svg>
+
+<div class="page">
+  <style>
+    pre {
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      line-height: 1.5;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 0.8rem 1rem;
+      overflow-x: auto;
+      margin: 1rem 0;
+    }
+    .todo {
+      font-family: var(--sans);
+      font-size: 0.92rem;
+      color: var(--muted);
+      border-top: 1px solid var(--line);
+      margin-top: 3rem;
+      padding-top: 1rem;
+    }
+  </style>
+
+  <h1>The physics of <code>ttsim</code></h1>
+
+  <!--CHAPTER-->
+</div>
+
+<script>
+  function linkRefs() {
+    // Turn every "(3.8)"-style reference in running text into a link to that equation.
+    const re = /\((\d+)\.(\d+)\)/g;
+    const walker = document.createTreeWalker(
+      document.querySelector(".page"),
+      NodeFilter.SHOW_TEXT,
+      {
+        acceptNode(n) {
+          const p = n.parentElement;
+          if (!p || p.closest("mjx-container, svg, script, style, a, .no"))
+            return NodeFilter.FILTER_REJECT;
+          re.lastIndex = 0;
+          return re.test(n.nodeValue)
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_REJECT;
+        },
+      },
+    );
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const n of nodes) {
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      n.nodeValue.replace(re, (m, a, b, i) => {
+        frag.append(n.nodeValue.slice(last, i));
+        if (document.getElementById(`eq-${a}-${b}`)) {
+          const link = document.createElement("a");
+          link.href = `#eq-${a}-${b}`;
+          link.textContent = m;
+          frag.append(link);
+        } else frag.append(m);
+        last = i + m.length;
+      });
+      frag.append(n.nodeValue.slice(last));
+      n.replaceWith(frag);
+    }
+  }
+  window.MathJax = {
+    tex: {
+      macros: {
+        pp: "\\mathbf{p}",
+        vv: "\\mathbf{v}",
+        ww: "\\boldsymbol{\\omega}",
+        nn: "\\mathbf{n}",
+        rc: "\\mathbf{r}_c",
+        JJ: "\\mathbf{J}",
+        ut: "\\mathbf{u}_t",
+        yy: "\\mathbf{y}",
+        ff: "\\mathbf{f}",
+        gv: "\\mathbf{g}",
+        VV: "\\mathbf{V}",
+        dd: "\\mathrm{d}",
+        nrm: ["\\lvert #1 \\rvert", 1],
+        un: ["\\,\\mathrm{#1}", 1],
+      },
+    },
+    svg: { fontCache: "global" },
+    startup: {
+      ready() {
+        MathJax.startup.defaultReady();
+        MathJax.startup.promise.then(linkRefs);
+      },
+    },
+  };
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>

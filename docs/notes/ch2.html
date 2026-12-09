@@ -1,0 +1,646 @@
+<h2 id="s2"><span class="n">2</span>The air slows the ball</h2>
+
+<h3><span class="n">2.1</span>What chapter 1 is missing</h3>
+<p>
+  Chapter 1 has one force, gravity. A real ball also moves through air, and the
+  air pushes on it.
+</p>
+<p>
+  Nothing in the method changes. Newton's law (1.14) still turns a force into an
+  acceleration, and the loop of section 1.6 still turns the acceleration into
+  motion. Only the force is incomplete. The force on the ball is now gravity
+  <em>plus</em> the push of the air, which is called <b>drag</b>. This chapter
+  works out what that push is, and then adds one line to the program.
+</p>
+
+<h3><span class="n">2.2</span>Which way the air pushes</h3>
+<p>
+  Wave your hand through the air and you feel it resist. It pushes against the
+  motion, whichever way you move, and it stops pushing when you stop. So two
+  things are already known about drag before any formula: it points
+  <b>opposite to the velocity</b>, and it is
+  <b>zero when the ball is not moving</b>.
+</p>
+<p>
+  What is left is its strength. For that, work in one direction first, as in
+  chapter 1, with the ball moving forward, so that its velocity \(v\) is
+  positive and is also its speed.
+</p>
+
+<h3><span class="n">2.3</span>How hard the air pushes</h3>
+<p>
+  The ball cannot pass through the air. It has to shove aside the air that is in
+  its way. So the question "how hard does the air push?" becomes "how much air
+  does the ball have to shove, and how hard?".
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="90 0 480 180"
+      role="img"
+      aria-label="Tube of air the ball pushed through in a short time"
+    >
+      <rect
+        x="185"
+        y="36"
+        width="270"
+        height="68"
+        class="f-air"
+        fill-opacity=".18"
+      />
+      <line x1="185" y1="36" x2="455" y2="36" class="s-air dash" />
+      <line x1="185" y1="104" x2="455" y2="104" class="s-air dash" />
+      <ellipse
+        cx="185"
+        cy="70"
+        rx="11"
+        ry="34"
+        class="f-air s-air"
+        fill-opacity=".28"
+      />
+      <circle
+        cx="185"
+        cy="70"
+        r="34"
+        class="f-none s-mute dash"
+        stroke-width="1.5"
+      />
+      <circle cx="455" cy="70" r="34" class="f-ball s-ink" />
+      <line
+        x1="489"
+        y1="70"
+        x2="545"
+        y2="70"
+        class="s-ink"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="519" y="58" text-anchor="middle">speed v</text>
+      <text x="325" y="74" text-anchor="middle" class="f-air">
+        air it pushed through
+      </text>
+      <line
+        x1="131"
+        y1="36"
+        x2="131"
+        y2="104"
+        class="s-mute"
+        marker-start="url(#a-mute)"
+        marker-end="url(#a-mute)"
+      />
+      <text x="131" y="24" text-anchor="middle" class="f-mute">area A</text>
+      <text x="185" y="126" text-anchor="middle" class="f-mute">ball now</text>
+      <text x="455" y="126" text-anchor="middle">ball a time Δt later</text>
+      <line
+        x1="185"
+        y1="144"
+        x2="455"
+        y2="144"
+        class="s-mute"
+        marker-start="url(#a-mute)"
+        marker-end="url(#a-mute)"
+      />
+      <text x="320" y="166" text-anchor="middle" class="f-mute">
+        distance covered: v Δt
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 2.1.</b> During a short time \(\Delta t\) the ball moves from the
+    dashed position to the solid one. The air that was in the tube between them
+    is the air it had to push aside.
+  </figcaption>
+</figure>
+
+<p>
+  In a short time \(\Delta t\) the ball advances a distance \(v\,\Delta t\).
+  This is the definition of velocity again, the same step as (1.11): at 5 m/s,
+  in 0.001 s it advances 0.005 m. The air it had to push through is the air that
+  was inside the tube it just crossed. The length of the tube is that distance,
+  and its cross-section is the outline of the ball seen from the front: a disc
+  of radius \(r = 0.02\) m, with area \(A = \pi r^2 = 0.00126\) m². The volume
+  of the tube is area times length, \(A\,v\,\Delta t\). To turn a volume of air
+  into a mass, multiply by the density of air \(\rho\), which is the mass of one
+  cubic metre of it: 1.204 kg. So the mass of air the ball meets during \(\Delta
+  t\), written \(m_{\text{air}}\), is
+</p>
+<div class="eq" id="eq-2-1">
+  <div class="m">\[ m_{\text{air}} = \rho\,A\,v\,\Delta t \]</div>
+  <span class="no">(2.1)</span>
+</div>
+
+<p>
+  That air was still. After the ball has pushed through, it is moving, roughly
+  at the speed of the ball, \(v\). To measure "how much motion" was given to it
+  we need one new word. Newton's law (1.3) is \(m\,\dd v/\dd t = F\). Since the
+  mass is constant, the left side is the rate of change of the product \(m\,v\).
+  That product is called <b>momentum</b>, and the law read this way says:
+  <em>a force is the momentum it delivers per second</em>.
+</p>
+<p>
+  The air went from momentum zero to its mass times its speed,
+  \(m_{\text{air}}\,v\). Using (2.1):
+</p>
+<div class="eq" id="eq-2-2">
+  <div class="m">
+    \[ m_{\text{air}}\,v = (\rho\,A\,v\,\Delta t)\,v = \rho\,A\,v^2\,\Delta t \]
+  </div>
+  <span class="no">(2.2)</span>
+</div>
+<p>
+  That much momentum was delivered during the time \(\Delta t\). Divide by
+  \(\Delta t\) to get momentum per second, which is the force \(F\) of the ball
+  on the air:
+</p>
+<div class="eq" id="eq-2-3">
+  <div class="m">
+    \[ F \approx \frac{m_{\text{air}}\,v}{\Delta t} = \rho\,A\,v^2 \]
+  </div>
+  <span class="no">(2.3)</span>
+</div>
+<p>
+  And if the ball pushes the air forward with this force, the air pushes the
+  ball backward with the same force. That is Newton's third law, and that
+  backward push is the drag.
+</p>
+<p>
+  The speed appears squared, and (2.2) shows where each factor comes from. One
+  \(v\) is because a faster ball meets <em>more air</em> every second. The other
+  \(v\) is because it throws each bit of that air <em>harder</em>. Going twice
+  as fast means four times the drag.
+</p>
+
+<p>
+  Estimate (2.3) assumed that all the air in the tube ends up moving at exactly
+  the speed of the ball. It does not. Much of it slides around the ball and is
+  barely disturbed. So the real force is a fraction of (2.3), and that fraction
+  cannot be reasoned out: it is measured, by putting a ball in moving air and
+  weighing the push. By convention the fraction is written \(\tfrac12 C_D\), and
+  \(C_D\) is called the
+  <b>drag coefficient</b>:
+</p>
+<div class="eq" id="eq-2-4">
+  <div class="m">\[ F_D = \tfrac12\,C_D\,\rho\,A\,v^2 \]</div>
+  <span class="no">(2.4)</span>
+</div>
+<p>
+  The \(\tfrac12\) carries no meaning here. It is a habit of the field, and
+  \(C_D\) is defined with it included. For a table tennis ball \(C_D \approx
+  0.40\), so the real drag is \(\tfrac12 \times 0.40 = 20\%\) of the crude
+  estimate (2.3).
+</p>
+
+<div class="box assume">
+  <span class="lbl">Assumption 1 · Constant drag coefficient</span>
+  <p>
+    These notes use \(C_D = 0.40\) at every speed. For a real ball it varies a
+    little with speed.
+  </p>
+</div>
+
+<h3><span class="n">2.4</span>From a force to an acceleration</h3>
+<p>
+  The program needs accelerations, and Newton's law gives them: divide the force
+  by the mass of the ball, \(m = 0.0027\) kg. Calling \(a_D\) the acceleration
+  that drag causes, its size is
+</p>
+<div class="eq" id="eq-2-5">
+  <div class="m">
+    \[ \lvert a_D \rvert = \frac{F_D}{m} = \frac{C_D\,\rho\,A}{2m}\,v^2 \]
+  </div>
+  <span class="no">(2.5)</span>
+</div>
+<p>
+  Everything in front of \(v^2\) is a fixed property of the ball and the air.
+  Compute it once and give it a name, \(k\):
+</p>
+<div class="eq" id="eq-2-6">
+  <div class="m">
+    \[ k = \frac{C_D\,\rho\,A}{2m} = \frac{0.40 \times 1.204 \times 0.00126}{2
+    \times 0.0027} = 0.112\ \text{m}^{-1}, \qquad \lvert a_D \rvert = k\,v^2 \]
+  </div>
+  <span class="no">(2.6)</span>
+</div>
+<p>
+  Notice the mass. With gravity it cancelled (1.5). Here it stays in the
+  denominator, so a lighter ball has a larger \(k\) and is braked more. This is
+  the whole difference between a table tennis ball and a stone of the same size.
+</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 2.1.</b>
+      The size of the drag acceleration at four speeds, against gravity.
+    </caption>
+    <tr>
+      <th>Speed of the ball</th>
+      <th>Size of the drag acceleration, \(k\,v^2\)</th>
+      <th>Compared with gravity (9.81 m/s²)</th>
+    </tr>
+    <tr>
+      <td>2 m/s</td>
+      <td>0.45 m/s²</td>
+      <td>5 %</td>
+    </tr>
+    <tr>
+      <td>5 m/s</td>
+      <td>2.8 m/s²</td>
+      <td>29 %</td>
+    </tr>
+    <tr>
+      <td>10 m/s</td>
+      <td>11.2 m/s²</td>
+      <td>114 %</td>
+    </tr>
+    <tr>
+      <td>20 m/s</td>
+      <td>44.8 m/s²</td>
+      <td>457 %</td>
+    </tr>
+  </table>
+</div>
+<p>
+  The row for 10 m/s of Table 2.1 says that at that speed the air brakes the
+  ball harder than gravity pulls it. For this ball the air is not a correction.
+  It is half of the physics.
+</p>
+
+<h3><span class="n">2.5</span>The falling ball, now with air</h3>
+<p>
+  Go back to the ball of chapter 1 moving only up and down, where \(v\) is
+  positive going up and negative going down. Drag has to oppose the motion in
+  both cases: push down when the ball rises, push up when it falls. The
+  expression for \(a_D\) that does this is
+</p>
+<div class="eq" id="eq-2-7">
+  <div class="m">\[ a_D = -k\,\lvert v \rvert\,v \]</div>
+  <span class="no">(2.7)</span>
+</div>
+<p>
+  Here \(\lvert v \rvert\) is \(v\) without its sign. The product \(\lvert v
+  \rvert\,v\) has the size \(v^2\) and keeps the sign of \(v\). The minus in
+  front then flips it against the motion. Check both cases with a speed of 2
+  m/s: rising, \(v = +2\), gives \(-k \times 2 \times 2 = -4k\), downward.
+  Falling, \(v = -2\), gives \(-k \times 2 \times (-2) = +4k\), upward.
+</p>
+<p>Add this to the acceleration of gravity in (1.6):</p>
+<div class="eq" id="eq-2-8">
+  <div class="m">
+    \[ \frac{\dd y}{\dd t} = v, \qquad \frac{\dd v}{\dd t} = -g - k\,\lvert v
+    \rvert\,v \]
+  </div>
+  <span class="no">(2.8)</span>
+</div>
+<p>
+  Compare with (1.6). There the right-hand side was the constant \(-g\), and
+  that is why section 1.5 could integrate it in one line. Now the rate of change
+  of \(v\) depends on \(v\) itself. The trick of section 1.5 no longer applies,
+  and this is exactly the situation the loop of section 1.6 was built for.
+</p>
+
+<h3><span class="n">2.6</span>What the equation says before solving it</h3>
+<p>
+  One consequence can be read directly from (2.8). A falling ball speeds up, so
+  its drag grows, so it speeds up less. This continues until drag exactly
+  cancels gravity. At that point \(\dd v/\dd t = 0\) and the speed stops
+  changing. Setting the right-hand side of (2.8) to zero for a falling ball,
+  where the drag term is \(+k v^2\):
+</p>
+<div class="eq" id="eq-2-9">
+  <div class="m">
+    \[ 0 = -g + k\,v^2 \quad\Longrightarrow\quad v = \sqrt{\frac{g}{k}} =
+    \sqrt{\frac{9.81}{0.112}} = 9.36\ \text{m/s} \]
+  </div>
+  <span class="no">(2.9)</span>
+</div>
+<p>
+  This is the <b>terminal velocity</b>. A table tennis ball dropped from any
+  height never falls faster than 9.36 m/s, about 34 km/h.
+</p>
+
+<h3><span class="n">2.7</span>In the program: one new line</h3>
+<p>
+  The loop is the one from section 1.6. The only change is that the acceleration
+  is no longer the fixed number \(-g\). It is computed from the current velocity
+  at every step, using (2.8):
+</p>
+<pre>
+from math import pi
+
+GRAVITY = 9.81  # g, in m/s²
+AIR_DENSITY = 1.204  # rho, in kg/m³
+BALL_RADIUS = 0.02  # r, in m
+BALL_MASS = 0.0027  # m, in kg
+BALL_AREA = pi * BALL_RADIUS**2  # A, in m²
+DRAG_COEFFICIENT = 0.40  # C_D
+
+# k of equation (2.6): every fixed factor of the drag, multiplied once
+DRAG_CONSTANT = DRAG_COEFFICIENT * AIR_DENSITY * BALL_AREA / (2 * BALL_MASS)
+
+dt = 0.001  # the step, in s
+height, velocity, time = 0.2, 0.0, 0.0
+
+while height &gt; 0:
+    # equation (2.8)
+    acceleration = -GRAVITY - DRAG_CONSTANT * abs(velocity) * velocity
+    height = height + velocity * dt
+    velocity = velocity + acceleration * dt
+    time = time + dt
+
+print(time, velocity)</pre>
+<p>
+  For the 20 cm drop of chapter 1 it prints 0.204 s and −1.97 m/s. Without air
+  the same program gave 0.203 s and −1.99 m/s. Almost no difference, and the
+  column “Compared with gravity (9.81 m/s²)” of Table 2.1 says why: the ball
+  never goes faster than 2 m/s, where drag is 5 % of gravity.
+</p>
+<p>
+  Let it fall for longer and the two versions separate completely, as Table 2.2
+  shows.
+</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 2.2.</b>
+      Speed of a ball falling from rest, without and with air.
+    </caption>
+    <tr>
+      <th>Time falling</th>
+      <th>Speed without air</th>
+      <th>Speed with air</th>
+    </tr>
+    <tr>
+      <td>0.5 s</td>
+      <td>4.9 m/s</td>
+      <td>4.5 m/s</td>
+    </tr>
+    <tr>
+      <td>1 s</td>
+      <td>9.8 m/s</td>
+      <td>7.3 m/s</td>
+    </tr>
+    <tr>
+      <td>2 s</td>
+      <td>19.6 m/s</td>
+      <td>9.1 m/s</td>
+    </tr>
+    <tr>
+      <td>3 s</td>
+      <td>29.4 m/s</td>
+      <td>9.3 m/s</td>
+    </tr>
+    <tr>
+      <td>4 s</td>
+      <td>39.2 m/s</td>
+      <td>9.35 m/s</td>
+    </tr>
+  </table>
+</div>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 680 300"
+      role="img"
+      aria-label="Falling speed against time, with and without air"
+    >
+      <line
+        x1="70"
+        y1="240"
+        x2="640"
+        y2="240"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line
+        x1="70"
+        y1="240"
+        x2="70"
+        y2="20"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="648" y="244">t (s)</text>
+      <text x="62" y="16" text-anchor="end">speed (m/s)</text>
+      <g class="f-mute">
+        <text x="62" y="244" text-anchor="end">0</text>
+        <text x="62" y="174" text-anchor="end">10</text>
+        <text x="62" y="104" text-anchor="end">20</text>
+        <text x="62" y="34" text-anchor="end">30</text>
+        <text x="207.5" y="260" text-anchor="middle">1</text>
+        <text x="345" y="260" text-anchor="middle">2</text>
+        <text x="482.5" y="260" text-anchor="middle">3</text>
+        <text x="620" y="260" text-anchor="middle">4</text>
+      </g>
+      <line x1="70" y1="174.5" x2="620" y2="174.5" class="s-mute dash" />
+      <text x="614" y="194" text-anchor="end" class="f-mute">
+        terminal velocity 9.36 m/s, equation (2.9)
+      </text>
+      <polyline
+        points="70.0,240.0 490.5,30.0"
+        class="s-ink f-none"
+        stroke-width="2"
+      />
+      <polyline
+        points="70.0,240.0 72.8,238.6 75.5,237.3 78.2,235.9 81.0,234.5 83.8,233.2 86.5,231.8 89.2,230.5 92.0,229.1 94.8,227.8 97.5,226.5 100.2,225.2 103.0,223.9 105.8,222.6 108.5,221.3 111.2,220.0 114.0,218.8 116.8,217.6 119.5,216.4 122.2,215.2 125.0,214.0 127.8,212.9 130.5,211.8 133.2,210.6 136.0,209.6 138.8,208.5 141.5,207.4 144.2,206.4 147.0,205.4 149.8,204.4 152.5,203.5 155.2,202.5 158.0,201.6 160.8,200.7 163.5,199.9 166.2,199.0 169.0,198.2 171.8,197.4 174.5,196.6 177.2,195.8 180.0,195.1 182.8,194.4 185.5,193.7 188.2,193.0 191.0,192.4 193.8,191.7 196.5,191.1 199.2,190.5 202.0,189.9 204.8,189.4 207.5,188.8 210.2,188.3 213.0,187.8 215.8,187.3 218.5,186.8 221.2,186.3 224.0,185.9 226.8,185.5 229.5,185.1 232.2,184.7 235.0,184.3 237.8,183.9 240.5,183.5 243.2,183.2 246.0,182.9 248.8,182.5 251.5,182.2 254.2,181.9 257.0,181.6 259.8,181.4 262.5,181.1 265.2,180.8 268.0,180.6 270.8,180.3 273.5,180.1 276.2,179.9 279.0,179.7 281.8,179.5 284.5,179.3 287.2,179.1 290.0,178.9 292.8,178.7 295.5,178.6 298.2,178.4 301.0,178.2 303.8,178.1 306.5,177.9 309.2,177.8 312.0,177.7 314.8,177.5 317.5,177.4 320.2,177.3 323.0,177.2 325.8,177.1 328.5,177.0 331.2,176.9 334.0,176.8 336.8,176.7 339.5,176.6 342.2,176.5 345.0,176.4 347.8,176.4 350.5,176.3 353.2,176.2 356.0,176.1 358.8,176.1 361.5,176.0 364.2,175.9 367.0,175.9 369.8,175.8 372.5,175.8 375.2,175.7 378.0,175.7 380.8,175.6 383.5,175.6 386.3,175.5 389.0,175.5 391.8,175.4 394.5,175.4 397.2,175.4 400.0,175.3 402.8,175.3 405.5,175.3 408.2,175.2 411.0,175.2 413.8,175.2 416.5,175.1 419.2,175.1 422.0,175.1 424.8,175.1 427.5,175.0 430.2,175.0 433.0,175.0 435.8,175.0 438.5,175.0 441.2,174.9 444.0,174.9 446.8,174.9 449.5,174.9 452.3,174.9 455.0,174.9 457.8,174.8 460.5,174.8 463.2,174.8 466.0,174.8 468.8,174.8 471.5,174.8 474.2,174.8 477.0,174.8 479.8,174.7 482.5,174.7 485.2,174.7 488.0,174.7 490.8,174.7 493.5,174.7 496.2,174.7 499.0,174.7 501.8,174.7 504.5,174.7 507.2,174.7 510.0,174.6 512.8,174.6 515.5,174.6 518.2,174.6 521.0,174.6 523.8,174.6 526.5,174.6 529.2,174.6 532.0,174.6 534.8,174.6 537.5,174.6 540.2,174.6 543.0,174.6 545.8,174.6 548.5,174.6 551.2,174.6 554.0,174.6 556.8,174.6 559.5,174.6 562.2,174.6 565.0,174.6 567.8,174.6 570.5,174.6 573.2,174.5 576.0,174.5 578.8,174.5 581.5,174.5 584.2,174.5 587.0,174.5 589.8,174.5 592.5,174.5 595.2,174.5 598.0,174.5 600.8,174.5 603.5,174.5 606.2,174.5 609.0,174.5 611.8,174.5 614.5,174.5 617.2,174.5 620.0,174.5"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <text x="400" y="52" text-anchor="end">without air: speed = g t</text>
+      <text x="330" y="150" class="f-acc">
+        with air, program of section 2.7
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 2.2.</b> Speed of a falling ball. Without air it grows without
+    limit. With air it levels off at the terminal velocity that (2.9) predicted
+    without running anything.
+  </figcaption>
+</figure>
+
+<h3><span class="n">2.8</span>Three directions</h3>
+<p>
+  In chapter 1 going to three directions was free, because each direction could
+  be handled on its own. Drag breaks that, and it is worth seeing why.
+</p>
+<p>
+  The air does not know about our axes. A ball flying diagonally feels one push,
+  straight back along its path, whose strength depends on how fast it is going
+  <em>in total</em>. That total is the <b>speed</b>: the length of the velocity
+  vector, written \(\lvert\vv\rvert\). The three entries of \(\vv\) are at right
+  angles to each other, so the length comes from Pythagoras:
+</p>
+<div class="eq" id="eq-2-10">
+  <div class="m">\[ \lvert\vv\rvert = \sqrt{v_x^2 + v_y^2 + v_z^2} \]</div>
+  <span class="no">(2.10)</span>
+</div>
+<p>
+  For the shot of Example 1.1, \(\vv = (5, 1, 0)\), so the speed is \(\sqrt{25 +
+  1} = 5.1\) m/s.
+</p>
+<p>
+  The drag acceleration must have size \(k\,\lvert\vv\rvert^2\), from (2.6), and
+  point opposite to \(\vv\). The expression with both properties is the same as
+  (2.7), with the vector in place of the number:
+</p>
+<div class="eq" id="eq-2-11">
+  <div class="m">\[ \mathbf{a}_D = -k\,\lvert\vv\rvert\,\vv \]</div>
+  <span class="no">(2.11)</span>
+</div>
+<p>
+  Read it as three equations, one per direction: \(a_{D,x} =
+  -k\,\lvert\vv\rvert\,v_x\), and the same for \(y\) and \(z\). Multiplying a
+  vector by a negative number flips its direction, so it points against \(\vv\).
+  Its length is \(k\,\lvert\vv\rvert\) times the length of \(\vv\), which is
+  \(k\,\lvert\vv\rvert^2\).
+</p>
+<p>
+  The speed \(\lvert\vv\rvert\) appears in all three equations, and it contains
+  all three components. So the directions are now tied together: how much the
+  ball is braked vertically depends on how fast it is going forward. This is the
+  reason the problem can no longer be split into three independent ones.
+</p>
+<p>
+  Adding the acceleration of gravity \(\gv\) of (1.15), the complete rule for a
+  ball in the air without spin is
+</p>
+<div class="eq" id="eq-2-12">
+  <div class="m">
+    \[ \frac{\dd\pp}{\dd t} = \vv, \qquad \frac{\dd\vv}{\dd t} = \gv -
+    k\,\lvert\vv\rvert\,\vv \]
+  </div>
+  <span class="no">(2.12)</span>
+</div>
+<p>In the program, compute the speed first and then the three accelerations:</p>
+<pre>
+from math import pi, sqrt
+
+GRAVITY = 9.81  # g, in m/s²
+AIR_DENSITY = 1.204  # rho, in kg/m³
+BALL_RADIUS = 0.02  # r, in m
+BALL_MASS = 0.0027  # m, in kg
+BALL_AREA = pi * BALL_RADIUS**2  # A, in m²
+DRAG_COEFFICIENT = 0.40  # C_D
+DRAG_CONSTANT = DRAG_COEFFICIENT * AIR_DENSITY * BALL_AREA / (2 * BALL_MASS)
+
+dt = 0.001  # the step, in s
+position = [-1.0, 1.18, 0.0]  # p
+velocity = [5.0, 1.0, 0.0]  # v
+
+for step in range(411):
+    # equation (2.10)
+    speed = sqrt(velocity[0] ** 2 + velocity[1] ** 2 + velocity[2] ** 2)
+    # equation (2.12)
+    acceleration = [
+        -DRAG_CONSTANT * speed * velocity[0],
+        -GRAVITY - DRAG_CONSTANT * speed * velocity[1],
+        -DRAG_CONSTANT * speed * velocity[2],
+    ]
+    for axis in range(3):
+        position[axis] = position[axis] + velocity[axis] * dt
+        velocity[axis] = velocity[axis] + acceleration[axis] * dt</pre>
+
+<div class="box example">
+  <span class="lbl">Worked example 2.1 · The same shot, with air</span>
+  <p>
+    Launch the shot of Example 1.1 again: from \(p_x = -1\) m, lowest point 40
+    cm above the table, 5 m/s forward and 1 m/s upward.
+  </p>
+  <ol>
+    <li>
+      At launch the speed is 5.1 m/s, so drag decelerates the ball at \(0.112
+      \times 5.1^2 = 2.9\) m/s², directed back along its path.
+    </li>
+    <li>
+      The program above lands the ball after 0.411 s at \(p_x = 0.846\) m.
+    </li>
+    <li>
+      It arrives moving at 4.0 m/s forward. It left at 5.0. Without air it would
+      still be at 5.0.
+    </li>
+  </ol>
+  <p>
+    With gravity alone this shot landed at 1.026 m. With the air it lands at
+    0.846 m: the air costs it 18 cm.
+  </p>
+</div>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 680 290"
+      role="img"
+      aria-label="Path of the shot with and without air"
+    >
+      <line
+        x1="60"
+        y1="230"
+        x2="650"
+        y2="230"
+        class="s-table"
+        stroke-width="5"
+      />
+      <line
+        x1="337.4"
+        y1="228"
+        x2="337.4"
+        y2="169"
+        class="s-ink"
+        stroke-width="3"
+      />
+      <line
+        x1="60"
+        y1="230"
+        x2="60"
+        y2="24"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="68" y="22">height above the table (m)</text>
+      <text x="650" y="270" text-anchor="end">x (m)</text>
+      <g class="f-mute">
+        <text x="52" y="154" text-anchor="end">0.2</text>
+        <text x="52" y="74" text-anchor="end">0.4</text>
+        <text x="85.2" y="252" text-anchor="middle">−1</text>
+        <text x="211.3" y="252" text-anchor="middle">−0.5</text>
+        <text x="337.4" y="252" text-anchor="middle">0</text>
+        <text x="463.5" y="252" text-anchor="middle">0.5</text>
+        <text x="589.6" y="252" text-anchor="middle">1</text>
+        <text x="346" y="166">net</text>
+      </g>
+      <polyline
+        points="85.2,70.0 91.5,68.0 97.8,66.2 104.1,64.4 110.4,62.7 116.7,61.2 123.0,59.7 129.3,58.3 135.7,57.1 142.0,55.9 148.3,54.8 154.6,53.8 160.9,52.9 167.2,52.2 173.5,51.5 179.8,50.9 186.1,50.4 192.4,50.0 198.7,49.7 205.0,49.5 211.3,49.4 217.6,49.4 223.9,49.5 230.2,49.7 236.5,50.0 242.8,50.4 249.1,50.9 255.4,51.5 261.7,52.2 268.0,53.0 274.3,53.9 280.6,54.8 287.0,55.9 293.3,57.1 299.6,58.4 305.9,59.7 312.2,61.2 318.5,62.8 324.8,64.5 331.1,66.2 337.4,68.1 343.7,70.1 350.0,72.1 356.3,74.3 362.6,76.5 368.9,78.9 375.2,81.3 381.5,83.9 387.8,86.5 394.1,89.3 400.4,92.1 406.7,95.1 413.0,98.1 419.3,101.3 425.6,104.5 432.0,107.8 438.3,111.3 444.6,114.8 450.9,118.4 457.2,122.2 463.5,126.0 469.8,129.9 476.1,133.9 482.4,138.1 488.7,142.3 495.0,146.6 501.3,151.0 507.6,155.5 513.9,160.1 520.2,164.9 526.5,169.7 532.8,174.6 539.1,179.6 545.4,184.7 551.7,189.9 558.0,195.2 564.3,200.6 570.6,206.1 576.9,211.7 583.3,217.3 589.6,223.1 595.9,229.0 597.1,230.0"
+        class="s-ink f-none"
+        stroke-width="2"
+      />
+      <polyline
+        points="85.2,70.0 91.5,68.0 97.8,66.2 104.1,64.4 110.3,62.8 116.5,61.2 122.7,59.8 128.9,58.5 135.1,57.2 141.3,56.1 147.4,55.0 153.5,54.1 159.6,53.3 165.7,52.5 171.8,51.9 177.9,51.4 183.9,50.9 189.9,50.6 195.9,50.3 201.9,50.2 207.9,50.2 213.9,50.2 219.8,50.4 225.7,50.6 231.6,51.0 237.5,51.4 243.4,52.0 249.3,52.6 255.2,53.3 261.0,54.2 266.8,55.1 272.6,56.1 278.4,57.2 284.2,58.5 289.9,59.8 295.7,61.2 301.4,62.7 307.1,64.3 312.8,65.9 318.5,67.7 324.2,69.6 329.9,71.6 335.5,73.6 341.1,75.8 346.8,78.0 352.4,80.3 357.9,82.8 363.5,85.3 369.1,87.9 374.6,90.6 380.2,93.4 385.7,96.3 391.2,99.3 396.7,102.3 402.1,105.5 407.6,108.7 413.0,112.1 418.5,115.5 423.9,119.0 429.3,122.6 434.7,126.3 440.0,130.1 445.4,133.9 450.7,137.9 456.1,141.9 461.4,146.1 466.7,150.3 472.0,154.6 477.3,159.0 482.5,163.5 487.8,168.0 493.0,172.7 498.2,177.4 503.4,182.2 508.6,187.1 513.8,192.1 519.0,197.2 524.1,202.4 529.3,207.6 534.4,212.9 539.5,218.3 544.6,223.8 549.7,229.4 550.7,230.0"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <text x="420" y="44">without air, lands at 1.026 m</text>
+      <text x="250" y="120" text-anchor="end" class="f-acc">
+        with air, lands at 0.846 m
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 2.3.</b> The shot of Examples 1.1 and 2.1. Both paths start
+    identically. The air takes speed away the whole way, so the ball with air
+    falls short.
+  </figcaption>
+</figure>
+
+<div class="box result">
+  <span class="lbl">Where chapter 2 leaves us</span>
+  <p>
+    The air pushes against the velocity with a strength proportional to the
+    speed squared (2.4), because a faster ball meets more air and throws it
+    harder. Divided by the small mass of the ball this gives the acceleration
+    \(-k\,\lvert\vv\rvert\,\vv\) with \(k = 0.112\ \text{m}^{-1}\) (2.11). The
+    program gains one line that recomputes the acceleration at every step. The
+    ball still does not spin.
+  </p>
+</div>

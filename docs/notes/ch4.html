@@ -1,0 +1,795 @@
+<style>
+  .tbl caption {
+    caption-side: top;
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--muted);
+    padding-bottom: 0.4rem;
+  }
+  .tbl caption b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+</style>
+<h2 id="s4"><span class="n">4</span>A more accurate step</h2>
+
+<h3><span class="n">4.1</span>The weak point of the loop</h3>
+<p>
+  Every program so far advances the ball the same way. It looks at the state
+  now, works out how fast each number is changing, and moves each number forward
+  by that rate times \(\Delta t\):
+</p>
+<pre>
+position = position + velocity * dt
+velocity = velocity + acceleration * dt</pre>
+<p>
+  Chapter 1 already showed that this is not exact. For a ball dropped from 20 cm
+  the exact fall time is 0.202 s, and the loop with \(\Delta t = 0.01\) s gave
+  0.210 s. The reason was also given there: the step uses the velocity the ball
+  has <em>at the start</em> of the step for the whole step, while the real
+  velocity keeps changing during it.
+</p>
+<p>
+  One cure is a smaller \(\Delta t\). This chapter shows that it is an expensive
+  cure, and builds a better one: keep \(\Delta t\), and choose a better rate to
+  step with.
+</p>
+
+<h3><span class="n">4.2</span>One function that holds the whole rule</h3>
+<p>
+  To compare ways of stepping we need the physics in one place, separate from
+  the stepping. So collect everything the first three chapters found into a
+  single function. It receives the state of the ball, nine numbers, and returns
+  how fast each of those nine numbers is changing.
+</p>
+<p>
+  The state is position, velocity and spin, kept together as one object of nine
+  numbers. It is written \(\mathbf{s} = (\pp, \vv, \ww)\).
+</p>
+<p>
+  In the loops of chapters 1 to 3 the rule is not a function. It is spread
+  through the body of the loop, and it can only be applied to the variables of
+  the loop, that is, to the ball where it is now. It cannot be asked about any
+  other state. The methods of this chapter need to ask exactly that: how fast
+  would everything be changing at a state the ball has not reached, halfway
+  through a step? So the rule has to become something that takes any state and
+  answers for it. Call that function \(\mathbf{f}\). The whole flight is then
+  one equation:
+</p>
+<div class="eq" id="eq-4-1">
+  <div class="m">
+    \[ \frac{\dd\mathbf{s}}{\dd t} = \mathbf{f}(\mathbf{s}) \]
+  </div>
+  <span class="no">(4.1)</span>
+</div>
+<p>
+  What \(\mathbf{f}\) returns is the right-hand sides of the complete rule of
+  chapter 3, in the order of the state:
+</p>
+<div class="eq" id="eq-4-2">
+  <div class="m">
+    \[ \mathbf{f}(\pp,\,\vv,\,\ww) = \begin{pmatrix} \vv \\[6pt] \gv \;+\; \dfrac{\rho\,A}{2m}\,\lvert\vv\rvert^2\,\bigl(-C_D\,\hat{\vv} \;+\; C_L\,\hat{\ww}\times\hat{\vv}\bigr) \\[8pt] -\gamma\,\ww \end{pmatrix} \]
+  </div>
+  <span class="no">(4.2)</span>
+</div>
+<p>
+  The three rows are how fast the position, the velocity and the spin change.
+  They are three rows of one function and not three functions, because no row
+  can be worked out from its own part of the state alone: the top row is the
+  velocity, and the middle row needs both the velocity and the spin.
+</p>
+<p>
+  The middle row is gravity, then drag and the Magnus push sharing one factor. The symbols in it come from the earlier chapters:
+</p>
+<ul>
+  <li>
+    \(\gv = (0, -g, 0)\) is the acceleration of gravity of chapter 1, with \(g =
+    9.81\) m/s².
+  </li>
+  <li>
+    \(C_D = 0.40\) is the drag coefficient of chapter 2, \(\rho\) the density of
+    air, \(A\) the frontal area of the ball and \(m\) its mass. All four are
+    fixed, so the program multiplies \(C_D\,\rho\,A/(2m)\) once and stores it as
+    one number, the \(k = 0.112\ \text{m}^{-1}\) of chapter 2.
+  </li>
+  <li>
+    \(C_L = \min(c_L\,S,\; C_{L,\max})\) is the lift coefficient of chapter 3,
+    with \(S = \lvert\ww\rvert\,r/\lvert\vv\rvert\), \(c_L = 0.25\) and
+    \(C_{L,\max} = 0.35\). It depends on the current spin and speed, so it
+    cannot be stored ahead of time and is recomputed at every step.
+  </li>
+  <li>\(\gamma = 0.12\ \text{s}^{-1}\) is the spin decay rate of chapter 3.</li>
+</ul>
+<p>
+  In the program \(\mathbf{f}\) is the function <code>rate</code>. It is the
+  body of the loop of chapter 3, moved into a function. It computes the drag as
+  \(-k\,\lvert\vv\rvert\,\vv\), which is the same term by (3.16):
+</p>
+<pre>
+from math import pi, sqrt
+
+GRAVITY = 9.81  # g, in m/s²
+AIR_DENSITY = 1.204  # rho, in kg/m³
+BALL_RADIUS = 0.02  # r, in m
+BALL_MASS = 0.0027  # m, in kg
+BALL_AREA = pi * BALL_RADIUS**2  # A, in m²
+DRAG_COEFFICIENT = 0.40  # C_D
+LIFT_SLOPE = 0.25  # c_L of (3.4)
+LIFT_CEILING = 0.35  # C_L,max of (3.4)
+SPIN_DECAY = 0.12  # gamma, in 1/s
+
+# k of chapter 2: every fixed factor of the drag, multiplied once
+DRAG_CONSTANT = DRAG_COEFFICIENT * AIR_DENSITY * BALL_AREA / (2 * BALL_MASS)
+
+
+def length(vector):
+    # square root of the sum of squares
+    return sqrt(vector[0] ** 2 + vector[1] ** 2 + vector[2] ** 2)
+
+
+def cross(first, second):
+    # equation (3.8)
+    return [
+        first[1] * second[2] - first[2] * second[1],
+        first[2] * second[0] - first[0] * second[2],
+        first[0] * second[1] - first[1] * second[0],
+    ]
+
+
+def rate(state):
+    # state = [position x, y, z,  velocity x, y, z,  spin x, y, z]
+    velocity, spin = state[3:6], state[6:9]
+    speed, spin_rate = length(velocity), length(spin)
+
+    # gravity, and drag in the form -k |v| v of (3.16)
+    acceleration = [
+        -DRAG_CONSTANT * speed * velocity[0],
+        -GRAVITY - DRAG_CONSTANT * speed * velocity[1],
+        -DRAG_CONSTANT * speed * velocity[2],
+    ]
+
+    # Magnus push
+    if spin_rate &gt; 0:
+        spin_ratio = spin_rate * BALL_RADIUS / speed
+        lift_coefficient = min(LIFT_CEILING, LIFT_SLOPE * spin_ratio)
+        spin_direction = [spin[axis] / spin_rate for axis in range(3)]
+        flight_direction = [velocity[axis] / speed for axis in range(3)]
+        push_direction = cross(spin_direction, flight_direction)
+        air_factor = AIR_DENSITY * BALL_AREA / (2 * BALL_MASS)
+        push_size = lift_coefficient * air_factor * speed**2
+        for axis in range(3):
+            acceleration[axis] += push_size * push_direction[axis]
+
+    spin_change = [-SPIN_DECAY * spin[axis] for axis in range(3)]
+
+    # the nine rates, in the same order as the state
+    return velocity + acceleration + spin_change</pre>
+<p>
+  The list <code>state</code> of the program is \(\mathbf{s}\), and
+  <code>rate(state)</code> is \(\mathbf{f}(\mathbf{s})\). The step of time is
+  \(\Delta t\), and \(\mathbf{s}\) written without a time is the state at the
+  start of the step, \(\mathbf{s}(t)\). The step we have been using fits in one
+  line. It has a name, <b>Euler's method</b>:
+</p>
+<div class="eq" id="eq-4-3">
+  <div class="m">
+    \[ \mathbf{s}(t + \Delta t) = \mathbf{s} + \mathbf{f}(\mathbf{s}) \,\Delta t
+    \]
+  </div>
+  <span class="no">(4.3)</span>
+</div>
+<p>
+  Before writing it as code, look at what the line (4.3) is hiding. The state
+  \(\mathbf{s}\) is not one number, it is nine. So is
+  \(\mathbf{f}(\mathbf{s})\): nine rates of change, one for each number of the
+  state, in the same order. The sum and the product in (4.3) therefore mean: do
+  it for each of the nine. Written out in full, (4.3) is the nine sums of Table
+  4.1:
+</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 4.1.</b>
+      Equation (4.3) written out: nine sums, three per row.
+    </caption>
+    <tr>
+      <th>New value</th>
+      <th></th>
+      <th>Old value</th>
+      <th></th>
+      <th>Its rate of change</th>
+      <th></th>
+    </tr>
+    <tr>
+      <td>position \(p_x, p_y, p_z\)</td>
+      <td>=</td>
+      <td>position \(p_x, p_y, p_z\)</td>
+      <td>+</td>
+      <td>velocity \(v_x, v_y, v_z\)</td>
+      <td>× Δt</td>
+    </tr>
+    <tr>
+      <td>velocity \(v_x, v_y, v_z\)</td>
+      <td>=</td>
+      <td>velocity \(v_x, v_y, v_z\)</td>
+      <td>+</td>
+      <td>the middle row of (4.2), along \(x, y, z\)</td>
+      <td>× Δt</td>
+    </tr>
+    <tr>
+      <td>spin \(\omega_x, \omega_y, \omega_z\)</td>
+      <td>=</td>
+      <td>spin \(\omega_x, \omega_y, \omega_z\)</td>
+      <td>+</td>
+      <td>\(-\gamma\,\omega_x, -\gamma\,\omega_y, -\gamma\,\omega_z\)</td>
+      <td>× Δt</td>
+    </tr>
+  </table>
+</div>
+<p>
+  Each row is three sums, one per direction. Doing those nine sums, one number
+  at a time, is the job of the first function below, <code>advance</code>. It
+  does no physics. It is handed three things:
+</p>
+<ul>
+  <li>
+    <code>state</code>: the nine numbers as they are now. The column “Old value”
+    of Table 4.1.
+  </li>
+  <li>
+    <code>rates</code>: a list of nine rates of change, already computed by
+    someone else, in the same order as the state. The column “Its rate of
+    change” of Table 4.1.
+  </li>
+  <li><code>duration</code>: how much time to move forward.</li>
+</ul>
+<p>
+  Its one line goes through the nine positions. <code>rates[index]</code>, with
+  square brackets, picks one number out of the list it was handed. It does not
+  calculate anything.
+</p>
+<pre>
+def advance(state, rates, duration):
+    # state + rates * duration, entry by entry
+    return [state[index] + rates[index] * duration for index in range(9)]
+
+
+def euler_step(state, dt):
+    return advance(state, rate(state), dt)</pre>
+<p>The second function is (4.3) itself. Table 4.2 matches it piece by piece:</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 4.2.</b>
+      Equation (4.3) and the call that implements it.
+    </caption>
+    <tr>
+      <th>In the equation</th>
+      <th>In <code>advance(state, rate(state), dt)</code></th>
+    </tr>
+    <tr>
+      <td>\(\mathbf{s}\)</td>
+      <td>
+        <code>state</code>, the first thing handed to <code>advance</code>
+      </td>
+    </tr>
+    <tr>
+      <td>\(\mathbf{f}(\mathbf{s})\)</td>
+      <td>
+        <code>rate(state)</code>, the second. This is the single call that does
+        all the physics and produces the nine rates. Inside
+        <code>advance</code> that list goes by the name <code>rates</code>
+      </td>
+    </tr>
+    <tr>
+      <td>\(\Delta t\)</td>
+      <td>
+        <code>dt</code>, the third. Inside <code>advance</code> it goes by the
+        name <code>duration</code>
+      </td>
+    </tr>
+    <tr>
+      <td>the sum and the product</td>
+      <td>the nine sums that <code>advance</code> does</td>
+    </tr>
+  </table>
+</div>
+<p>
+  So <code>rate</code> runs once, and then nine sums are done with what it
+  returned. For example, the first number of the state is the position \(p_x\),
+  and its rate of change is the velocity \(v_x\). A ball at \(p_x = -1\) m
+  moving forward at 5 m/s is, after \(\Delta t = 0.001\) s, at \(-1 + 5 \times
+  0.001 = -0.995\) m.
+</p>
+<p>
+  The nine sums live in their own function, instead of inside
+  <code>euler_step</code>, because the better methods of this chapter need the
+  same nine sums several times per step, with rates that are not the ones read
+  at the start.
+</p>
+<p>
+  From here on the physics stays inside <code>rate</code> and does not change.
+  Only the way of stepping changes.
+</p>
+
+<h3><span class="n">4.3</span>The idea: step with the rate from the middle</h3>
+<p>
+  Look at the simplest possible case to see what goes wrong and how to fix it. A
+  ball is released from rest and falls under gravity alone. Take one large step
+  of 0.1 s.
+</p>
+<ul>
+  <li>
+    Exact: a ball falling from rest covers \(\tfrac12\,g\,t^2 = \tfrac12 \times
+    9.81 \times 0.1^2 = 0.049\) m.
+  </li>
+  <li>
+    Euler: at the start of the step the velocity is zero. Euler uses that
+    velocity for the whole step, so it says the ball moves \(0 \times 0.1 = 0\)
+    m. It has not moved at all.
+  </li>
+</ul>
+<p>
+  The velocity at the start is the worst possible choice here: it is the
+  smallest value the velocity takes during the whole step. A fairer choice is
+  the velocity <em>halfway through</em> the step, which is neither the smallest
+  nor the largest. After 0.05 s the ball is falling at \(9.81 \times 0.05 =
+  0.49\) m/s. Step with that:
+</p>
+<ul>
+  <li>
+    With the middle velocity: \(0.49 \times 0.1 = 0.049\) m. The exact answer.
+  </li>
+</ul>
+<p>
+  There is a catch. To get the rate in the middle of the step we need the state
+  in the middle of the step, and we do not have it: that is what we are trying
+  to compute. But we do not need it exactly, only well enough to read a rate
+  from it. And we already own a rough way to move forward: Euler. So take half
+  an Euler step to get an estimate of the middle, read the rate there, go back
+  to the start, and take the full step with that rate:
+</p>
+<div class="eq" id="eq-4-4">
+  <div class="m">
+    \[ \begin{aligned} \mathbf{f}_1 &amp;= \mathbf{f}(\mathbf{s}) \\[2pt]
+    \mathbf{f}_2 &amp;= \mathbf{f}\bigl(\mathbf{s} + \mathbf{f}_1\,\tfrac{\Delta
+    t}{2}\bigr) \\[2pt] \mathbf{s}(t + \Delta t) &amp;= \mathbf{s} +
+    \mathbf{f}_2\,\Delta t \end{aligned} \]
+  </div>
+  <span class="no">(4.4)</span>
+</div>
+<p>
+  The first line is the rate at the start. The second is the rate at the
+  estimated middle, reached with half a step along \(\mathbf{f}_1\). The third
+  is the full step, taken with the middle rate. This is called the
+  <b>midpoint method</b>. \(\mathbf{f}_1\) and \(\mathbf{f}_2\) are each a list
+  of nine rates, one per number of the state. The method calls
+  <code>rate</code> twice per step instead of once, so a step costs twice as
+  much. Section 4.5 measures whether that is a good trade.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 680 262"
+      role="img"
+      aria-label="One step with the starting rate and one step with the middle rate"
+    >
+      <line
+        x1="50"
+        y1="220"
+        x2="300"
+        y2="220"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line
+        x1="50"
+        y1="220"
+        x2="50"
+        y2="30"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="308" y="224">time</text>
+      <path
+        d="M70 190 Q170 170 270 40"
+        class="s-acc f-none"
+        stroke-width="2.2"
+      />
+      <line
+        x1="70"
+        y1="190"
+        x2="270"
+        y2="150"
+        class="s-force"
+        stroke-width="2"
+      />
+      <line x1="270" y1="146" x2="270" y2="44" class="s-mute dash" />
+      <circle cx="70" cy="190" r="3.5" class="f-ink" />
+      <circle cx="270" cy="150" r="3.5" class="f-force" />
+      <circle cx="270" cy="40" r="3.5" class="f-acc" />
+      <text x="70" y="210" text-anchor="middle">start</text>
+      <text x="264" y="170" text-anchor="end" class="f-force">Euler</text>
+      <text x="262" y="40" text-anchor="end" class="f-acc">exact</text>
+      <text x="278" y="100" class="f-mute">error</text>
+      <text x="170" y="250" text-anchor="middle" class="f-mute">
+        one step, Δt
+      </text>
+
+      <line
+        x1="390"
+        y1="220"
+        x2="640"
+        y2="220"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line
+        x1="390"
+        y1="220"
+        x2="390"
+        y2="30"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="648" y="224">time</text>
+      <line x1="510" y1="220" x2="510" y2="50" class="s-mute dot" />
+      <path
+        d="M410 190 Q510 170 610 40"
+        class="s-acc f-none"
+        stroke-width="2.2"
+      />
+      <line
+        x1="410"
+        y1="190"
+        x2="510"
+        y2="170"
+        class="s-mute dash"
+        stroke-width="1.5"
+      />
+      <line
+        x1="490"
+        y1="185"
+        x2="530"
+        y2="155"
+        class="s-force"
+        stroke-width="3.2"
+      />
+      <line
+        x1="410"
+        y1="190"
+        x2="610"
+        y2="40"
+        class="s-force"
+        stroke-width="2"
+      />
+      <circle cx="410" cy="190" r="3.5" class="f-ink" />
+      <circle cx="510" cy="170" r="3.5" class="f-mute" />
+      <circle cx="610" cy="40" r="3.5" class="f-force" />
+      <text x="410" y="210" text-anchor="middle">start</text>
+      <text x="520" y="198" class="f-mute">half an Euler step</text>
+      <text x="538" y="166" class="f-force">rate read here</text>
+      <text x="602" y="34" text-anchor="end" class="f-force">
+        full step with that rate
+      </text>
+      <text x="510" y="250" text-anchor="middle" class="f-mute">
+        middle of the step
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 4.1.</b> One step, drawn for a single number of the state. The
+    blue curve is how it really evolves. Left: Euler leaves along the starting
+    slope and misses the bend. Right: the midpoint method goes halfway with the
+    starting slope, reads the slope there (thick red mark), and uses that slope
+    for the whole step.
+  </figcaption>
+</figure>
+
+<h3><span class="n">4.4</span>Going further: four rates per step</h3>
+<p>
+  The midpoint method improved Euler by sampling the rate in a better place. The
+  same idea can be pushed further: sample the rate in several places inside the
+  step, and step with a sensible average of them. The standard way to do it uses
+  four samples and is called <b>Runge-Kutta 4</b>, or RK4.
+</p>
+<div class="eq" id="eq-4-5">
+  <div class="m">
+    \[ \begin{aligned} \mathbf{f}_1 &amp;= \mathbf{f}(\mathbf{s}) \\[2pt]
+    \mathbf{f}_2 &amp;= \mathbf{f}\bigl(\mathbf{s} + \mathbf{f}_1\,\tfrac{\Delta
+    t}{2}\bigr) \\[2pt] \mathbf{f}_3 &amp;= \mathbf{f}\bigl(\mathbf{s} +
+    \mathbf{f}_2\,\tfrac{\Delta t}{2}\bigr) \\[2pt] \mathbf{f}_4 &amp;=
+    \mathbf{f}\bigl(\mathbf{s} + \mathbf{f}_3\,\Delta t\bigr) \end{aligned} \]
+  </div>
+  <span class="no">(4.5)</span>
+</div>
+<div class="eq" id="eq-4-6">
+  <div class="m">
+    \[ \mathbf{s}(t + \Delta t) = \mathbf{s} + \frac{\mathbf{f}_1 +
+    2\,\mathbf{f}_2 + 2\,\mathbf{f}_3 + \mathbf{f}_4}{6} \,\Delta t \]
+  </div>
+  <span class="no">(4.6)</span>
+</div>
+<p>
+  Read (4.5) line by line. The first is the rate at the start and the second the
+  rate at the middle, as in the midpoint method of (4.4). The third line repeats
+  the trip to the middle, but this time travelling with \(\mathbf{f}_2\), which
+  is a better rate than \(\mathbf{f}_1\), so the estimate of the middle is
+  better and so is the rate read there. The fourth line uses that improved rate
+  to travel the whole step and read the rate at the end.
+</p>
+<p>
+  Then (4.6) steps with an average of the four. It is a weighted average: the
+  weights are 1, 2, 2, 1, and they add up to 6, which is why the sum is divided
+  by 6. The two samples from the middle count double.
+</p>
+<p>
+  The weights have a reason. The exact change over a step is the average of the
+  true rate over the whole step. There is a classic recipe for averaging a curve
+  from three readings, at the start, the middle and the end: weight them 1, 4, 1
+  and divide by 6. It is called Simpson's rule, and it gives the exact average for any curve that
+  bends like a parabola or a cubic. Try it on the curve \(t^2\) between 0 and 1.
+  Its exact average is \(\int_0^1 t^2\,\dd t = \tfrac13\), and its three
+  readings are 0, \(\tfrac14\) and 1:
+</p>
+<div class="eq" id="eq-4-7">
+  <div class="m">
+    \[ \frac{0 + 4 \times \tfrac14 + 1}{6} = \frac{2}{6} = \frac13 \]
+  </div>
+  <span class="no">(4.7)</span>
+</div>
+<p>
+  RK4 is that recipe, with the weight 4 of the middle shared between its two
+  middle readings, 2 and 2.
+</p>
+<p>
+  That argument explains the shape of (4.6). It does not prove that the errors
+  of the four estimated readings cancel as well as they do. That proof is a page
+  of algebra comparing (4.6) term by term with the exact solution, and these
+  notes do not reproduce it. What they do is measure it, in the next section.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="10 0 520 262"
+      role="img"
+      aria-label="Where RK4 reads its four rates"
+    >
+      <line
+        x1="100"
+        y1="220"
+        x2="460"
+        y2="220"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line
+        x1="100"
+        y1="220"
+        x2="100"
+        y2="30"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="468" y="224">time</text>
+      <line x1="120" y1="220" x2="120" y2="40" class="s-mute dot" />
+      <line x1="270" y1="220" x2="270" y2="40" class="s-mute dot" />
+      <line x1="420" y1="220" x2="420" y2="30" class="s-mute dot" />
+      <path
+        d="M120 190 Q270 170 420 40"
+        class="s-acc f-none"
+        stroke-width="2.2"
+      />
+      <circle cx="120" cy="190" r="3.5" class="f-ink" />
+      <line
+        x1="98"
+        y1="193"
+        x2="156"
+        y2="185"
+        class="s-force"
+        stroke-width="3"
+      />
+      <text x="150" y="206" class="f-force">f₁</text>
+      <circle cx="270" cy="170" r="3" class="f-mute" />
+      <line
+        x1="246"
+        y1="184"
+        x2="294"
+        y2="156"
+        class="s-force"
+        stroke-width="3"
+      />
+      <text x="300" y="176" class="f-force">f₂</text>
+      <circle cx="270" cy="142" r="3" class="f-mute" />
+      <line
+        x1="246"
+        y1="158"
+        x2="294"
+        y2="126"
+        class="s-force"
+        stroke-width="3"
+      />
+      <text x="300" y="134" class="f-force">f₃</text>
+      <circle cx="420" cy="60" r="3" class="f-mute" />
+      <line
+        x1="402"
+        y1="86"
+        x2="438"
+        y2="34"
+        class="s-force"
+        stroke-width="3"
+      />
+      <text x="444" y="66" class="f-force">f₄</text>
+      <text x="120" y="242" text-anchor="middle" class="f-mute">start</text>
+      <text x="270" y="242" text-anchor="middle" class="f-mute">middle</text>
+      <text x="420" y="242" text-anchor="middle" class="f-mute">end</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 4.2.</b> The four readings of RK4 inside one step. Each red mark
+    is a rate, read at the grey dot it sits on. The two middle readings are
+    taken at slightly different estimates of the middle.
+  </figcaption>
+</figure>
+
+<p>
+  Now the code. Every line of (4.5) and (4.6) has the shape
+  <em>state, plus nine rates, times some length of time</em>. That is what
+  <code>advance</code> from section 4.2 does. Here is where it earns its place:
+  RK4 uses it five times, each time with different rates, and twice with half a
+  step. Each line of the equations becomes one line of code, as Table 4.3 shows:
+</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 4.3.</b>
+      Each line of (4.5) and its line of code.
+    </caption>
+    <tr>
+      <th>Equation</th>
+      <th>Code</th>
+    </tr>
+    <tr>
+      <td>\(\mathbf{f}_1 = \mathbf{f}(\mathbf{s})\)</td>
+      <td><code>rate_at_start = rate(state)</code></td>
+    </tr>
+    <tr>
+      <td>
+        \(\mathbf{f}_2 = \mathbf{f}(\mathbf{s} + \mathbf{f}_1 \,\tfrac{\Delta
+        t}{2})\)
+      </td>
+      <td>
+        <code
+          >rate_at_middle = rate(advance(state, rate_at_start, dt / 2))</code
+        >
+      </td>
+    </tr>
+    <tr>
+      <td>
+        \(\mathbf{f}_3 = \mathbf{f}(\mathbf{s} + \mathbf{f}_2 \,\tfrac{\Delta
+        t}{2})\)
+      </td>
+      <td>
+        <code
+          >rate_at_middle_again = rate(advance(state, rate_at_middle, dt /
+          2))</code
+        >
+      </td>
+    </tr>
+    <tr>
+      <td>
+        \(\mathbf{f}_4 = \mathbf{f}(\mathbf{s} + \mathbf{f}_3 \,\Delta t)\)
+      </td>
+      <td>
+        <code
+          >rate_at_end = rate(advance(state, rate_at_middle_again, dt))</code
+        >
+      </td>
+    </tr>
+  </table>
+</div>
+<p>
+  Read the second row of Table 4.3 from the inside out.
+  <code>advance(state, rate_at_start, dt / 2)</code> is \(\mathbf{s} +
+  \mathbf{f}_1 \,\tfrac{\Delta t}{2}\): the state moved half a step along the
+  starting rates, which is the estimate of the middle. Calling
+  <code>rate</code> on that estimate reads the rates there. The last lines of
+  the function are (4.6): the weighted average of the four lists, number by
+  number, and one final <code>advance</code> with it.
+</p>
+<pre>
+def rk4_step(state, dt):
+    rate_at_start = rate(state)  # f1
+    rate_at_middle = rate(advance(state, rate_at_start, dt / 2))  # f2
+    rate_at_middle_again = rate(advance(state, rate_at_middle, dt / 2))  # f3
+    rate_at_end = rate(advance(state, rate_at_middle_again, dt))  # f4
+    average_rate = [
+        (
+            rate_at_start[index]
+            + 2 * rate_at_middle[index]
+            + 2 * rate_at_middle_again[index]
+            + rate_at_end[index]
+        )
+        / 6
+        for index in range(9)
+    ]
+    return advance(state, average_rate, dt)</pre>
+
+<h3><span class="n">4.5</span>Measuring it</h3>
+<p>
+  Take the topspin shot of chapter 3: launched from \(p_x = -1\) m, lowest point
+  40 cm above the table, 5 m/s forward, 1 m/s upward, with 3000 rpm of topspin.
+  Fly it for 0.3 s with each method and ask how far the computed position is
+  from the true one.
+</p>
+<p>
+  The full rule (4.2) has no exact formula to compare with. So the reference is
+  computed: RK4 with a step a hundred times smaller than the smallest one
+  tested, \(\Delta t = 0.00001\) s. The errors in Table 4.4 are distances to
+  that reference.
+</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 4.4.</b>
+      Distance between the computed position and the true one after 0.3 s of
+      flight.
+    </caption>
+    <tr>
+      <th>Step \(\Delta t\)</th>
+      <th>Steps for 0.3 s</th>
+      <th>Euler</th>
+      <th>Midpoint</th>
+      <th>RK4</th>
+    </tr>
+    <tr>
+      <td>0.01 s</td>
+      <td>30</td>
+      <td>16 mm</td>
+      <td>0.037 mm</td>
+      <td>0.0000003 mm</td>
+    </tr>
+    <tr>
+      <td>0.001 s</td>
+      <td>300</td>
+      <td>1.6 mm</td>
+      <td>0.00037 mm</td>
+      <td>4 × 10⁻¹¹ mm</td>
+    </tr>
+  </table>
+</div>
+<p>
+  Read each column of Table 4.4 from the first row to the second, where \(\Delta
+  t\) is divided by 10:
+</p>
+<ul>
+  <li>
+    Euler: the error is divided by 10. To gain one more digit you pay ten times
+    more steps.
+  </li>
+  <li>Midpoint: the error is divided by 100.</li>
+  <li>RK4: the error is divided by 10 000.</li>
+</ul>
+<p>
+  Now the cost. RK4 calls <code>rate</code> four times per step, Euler once. A
+  fair comparison gives both the same number of calls: Euler with \(\Delta t =
+  0.001\) s makes 300 calls, and so does RK4 with \(\Delta t = 0.004\) s. For
+  the same work, Euler is off by 1.6 mm and RK4 by 0.000000008 mm.
+</p>
+
+<div class="box result">
+  <span class="lbl">Where chapter 4 leaves us</span>
+  <p>
+    The physics lives in one function, <code>rate</code>, that turns a state
+    into nine rates of change (4.2). A step is a way of using that function.
+    Euler reads the rate once, at the start (4.3). RK4 reads it four times
+    inside the step and combines the readings with weights 1, 2, 2, 1 (4.6).
+    With RK4 and \(\Delta t = 0.001\) s the error of the stepping is far below a
+    millionth of a millimetre, so from here on the step is not a source of
+    error. What remains uncertain is the physics inside <code>rate</code>: the
+    measured coefficients of chapters 2 and 3.
+  </p>
+</div>

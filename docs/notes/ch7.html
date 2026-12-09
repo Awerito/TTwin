@@ -1,0 +1,666 @@
+<style>
+  .tbl caption {
+    caption-side: top;
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--muted);
+    padding-bottom: 0.4rem;
+  }
+  .tbl caption b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+</style>
+
+<h2 id="s7"><span class="n">7</span>Flight and bounce in one loop</h2>
+
+<h3><span class="n">7.1</span>Two pieces that do not know about each other</h3>
+<p>
+  Two things are built. Chapter 4 gave the flight: a function that takes the
+  nine numbers of the state, position, velocity and spin, together with a length
+  of time, and returns the state after flying for that long. Chapter 6 gave the
+  hit: a function that takes the velocity and spin just before a contact and
+  returns them just after.
+</p>
+<p>
+  Neither one knows when to hand over to the other. The flight advances the ball
+  in steps of \(\Delta t = 0.001\) s and has no idea a table exists. The hit changes a
+  velocity at one instant and has no idea when that instant is. What is missing
+  is the piece in between: noticing that the ball has reached the table, and
+  finding when.
+</p>
+<p>
+  The difficulty is that the ball does not touch the table exactly at the end of
+  a step. It touches it somewhere inside one.
+</p>
+
+<h3><span class="n">7.2</span>The gap</h3>
+<p>
+  To notice a contact we need a number that says how far the ball is from the
+  table. The useful one is the height of the lowest point of the ball above the
+  table. The centre of the ball is at height \(p_y\). Its lowest point is one
+  radius \(r\) below that. The top of the table is at height \(h_T = 0.76\) m.
+  Their difference is the <b>gap</b>, written \(G\). It is the height \(y\) of chapter 1:
+</p>
+<div class="eq" id="eq-7-1">
+  <div class="m">\[ G = p_y - h_T - r \]</div>
+  <span class="no">(7.1)</span>
+</div>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="-30 0 600 222"
+      role="img"
+      aria-label="The gap between the ball and the table"
+    >
+      <line
+        x1="100"
+        y1="172"
+        x2="500"
+        y2="172"
+        class="s-table"
+        stroke-width="5"
+      />
+      <circle cx="300" cy="90" r="40" class="f-ball s-ink" />
+      <circle cx="300" cy="90" r="3.5" class="f-ink" />
+      <line
+        x1="300"
+        y1="94"
+        x2="300"
+        y2="128"
+        class="s-ink"
+        stroke-width="1.6"
+      />
+      <text x="308" y="114" class="it">r</text>
+      <line
+        x1="300"
+        y1="134"
+        x2="300"
+        y2="166"
+        class="s-force"
+        stroke-width="2.4"
+        marker-start="url(#a-force)"
+        marker-end="url(#a-force)"
+      />
+      <text x="312" y="155" class="f-force">gap G</text>
+      <line x1="200" y1="90" x2="292" y2="90" class="s-mute dot" />
+      <line
+        x1="200"
+        y1="94"
+        x2="200"
+        y2="166"
+        class="s-mute"
+        marker-start="url(#a-mute)"
+        marker-end="url(#a-mute)"
+      />
+      <text x="190" y="134" text-anchor="end" class="f-mute">
+        centre above the table
+      </text>
+      <text x="508" y="177" class="f-mute">table</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 7.1.</b> The gap of equation (7.1) is the height of the centre
+    above the table minus the radius.
+  </figcaption>
+</figure>
+
+<p>The gap tells the whole story of a contact through its sign:</p>
+<ul>
+  <li>Positive: the ball is in the air.</li>
+  <li>Zero: the ball is touching the table.</li>
+  <li>
+    Negative: the ball would be partly inside the table. That cannot happen, but
+    the flight does not know it. Left alone, it will carry the ball straight
+    through and produce a negative gap.
+  </li>
+</ul>
+<p>
+  The third case is the signal. A step that begins with a positive gap and ends
+  with a gap that is zero or negative has a contact somewhere inside it.
+</p>
+<p>
+  The same number can be written for a surface that faces any direction. Chapter
+  6 described a surface by its normal \(\nn\), the unit vector pointing out of
+  it, and used the dot product \(\mathbf{a}\cdot\nn\) for the amount of a vector
+  \(\mathbf{a}\) that lies along \(\nn\). Take any point \(\mathbf{c}\) of the
+  surface. The vector from that point to the centre of the ball is \(\pp -
+  \mathbf{c}\), and the amount of it along the normal is how far the centre is
+  from the surface:
+</p>
+<div class="eq" id="eq-7-2">
+  <div class="m">\[ G = (\pp - \mathbf{c})\cdot\nn - r \]</div>
+  <span class="no">(7.2)</span>
+</div>
+<p>
+  For the table, \(\mathbf{c} = (0, h_T, 0)\) and \(\nn = (0, 1, 0)\), and (7.2)
+  becomes (7.1). This chapter uses only the table. The form (7.2) is what a
+  paddle will need.
+</p>
+
+<h3><span class="n">7.3</span>Why the instant matters</h3>
+<p>
+  The simplest thing to do with that signal is to apply the bounce at the end of
+  the step in which the gap turned negative. It has two defects. The ball is
+  bounced from a position that is already below the table, by as much as it
+  travels in one step. And it is bounced late, by up to one step.
+</p>
+<p>
+  How much that costs can be measured. Take the shot used throughout these
+  notes, with topspin: launched from \(p_x = -1\) m with its lowest point 40 cm
+  above the table, 5 m/s forward and 1 m/s upward, with 3000 rpm of topspin. Let
+  it bounce once and compare where the ball is 0.8 s after launch against a
+  reference computed with a step a hundred times smaller.
+</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 7.1.</b>
+      Error in the position of the ball 0.8 s after launch, after one bounce.
+    </caption>
+    <tr>
+      <th>Time step</th>
+      <th>Bounce applied at the end of the step</th>
+      <th>Bounce applied at the instant of contact</th>
+    </tr>
+    <tr>
+      <td>0.01 s</td>
+      <td>20.6 mm</td>
+      <td>below 0.0001 mm</td>
+    </tr>
+    <tr>
+      <td>0.001 s</td>
+      <td>2.2 mm</td>
+      <td>below 0.0001 mm</td>
+    </tr>
+  </table>
+</div>
+<p>
+  The column “Bounce applied at the end of the step” of Table 7.1 falls by ten
+  when the step falls by ten. That is the behaviour of the crudest step of
+  chapter 4. One careless bounce undoes the accuracy that the careful flight had
+  bought. The other column shows what is recovered by finding the instant, which
+  is the subject of the next section.
+</p>
+
+<h3><span class="n">7.4</span>Finding the instant</h3>
+<p>
+  Fix the state at the beginning of the step, at the time \(t\). For any time \(\tau\) between 0
+  and \(\Delta t\), the flight can tell us where the ball would be after flying for
+  \(\tau\) from there, and (7.1) turns that position into a gap. That defines a function of \(\tau\) alone, the gap after a flight of length \(\tau\):
+</p>
+<div class="eq" id="eq-7-3">
+  <div class="m">\[ G(\tau) = p_y(t + \tau) - h_T - r \]</div>
+  <span class="no">(7.3)</span>
+</div>
+<p>
+  Two of its values are known. \(G(0) \gt 0\): the ball starts the step in the
+  air. \(G(\Delta t) \le 0\): it ends it at or below the table. And \(G\) is
+  continuous, because a ball in flight does not jump from one place to another.
+  A continuous function that is positive at one end of an interval and not
+  positive at the other is zero somewhere in between. This is the intermediate
+  value theorem, and it guarantees that the instant of contact \(\tau_c\), where
+  \(G(\tau_c) = 0\), exists inside the step.
+</p>
+<p>
+  The same fact gives a way to find it, called <b>bisection</b>. Evaluate \(G\)
+  at the middle of the interval. If it is still positive, the ball has not
+  arrived yet, so the contact is in the later half. If it is not, the contact is
+  in the earlier half. Either way the contact is now trapped in an interval half
+  as long, with a positive gap at its start and a non-positive gap at its end,
+  which is the situation we started from. Repeat (Figure 7.2).
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="25 0 720 300"
+      role="img"
+      aria-label="The gap changing sign inside a step, and two halvings of the bisection"
+    >
+      <line
+        x1="60"
+        y1="110"
+        x2="470"
+        y2="110"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line
+        x1="60"
+        y1="190"
+        x2="60"
+        y2="22"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="48" y="28" text-anchor="end">gap</text>
+      <text x="478" y="114">time inside the step</text>
+      <line x1="250" y1="76" x2="250" y2="271" class="s-mute dot" />
+      <line x1="345" y1="110" x2="345" y2="271" class="s-mute dot" />
+      <line x1="440" y1="110" x2="440" y2="215" class="s-mute dot" />
+      <path
+        d="M60 40 C200 55 320 95 440 170"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <circle cx="60" cy="40" r="3.5" class="f-ink" />
+      <text x="70" y="34">start of the step, gap positive</text>
+      <circle cx="440" cy="170" r="3.5" class="f-ink" />
+      <text x="450" y="176">end of the step, gap negative</text>
+      <circle cx="328" cy="110" r="4.5" class="f-force" />
+      <text x="322" y="134" text-anchor="end" class="f-force">contact</text>
+      <line
+        x1="60"
+        y1="215"
+        x2="440"
+        y2="215"
+        class="s-ink"
+        stroke-width="2.6"
+      />
+      <text x="455" y="219">the whole step</text>
+      <line
+        x1="250"
+        y1="243"
+        x2="440"
+        y2="243"
+        class="s-ink"
+        stroke-width="2.6"
+      />
+      <text x="455" y="247">
+        gap positive at the middle: keep the later half
+      </text>
+      <line
+        x1="250"
+        y1="271"
+        x2="345"
+        y2="271"
+        class="s-ink"
+        stroke-width="2.6"
+      />
+      <text x="455" y="275">
+        gap negative at the middle: keep the earlier half
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 7.2.</b> The function \(G(\tau)\) of equation (7.3) over one step,
+    and the first two halvings. Each bar is the interval that still contains the
+    contact.
+  </figcaption>
+</figure>
+
+<p>
+  Each halving divides the length of the interval by two. After \(N\) of them
+  the instant of contact is known to within
+</p>
+<div class="eq" id="eq-7-4">
+  <div class="m">
+    \[ \frac{\Delta t}{2^N} = \frac{0.001}{2^{30}} = 9 \times 10^{-13}\ \text{s} \quad
+    \text{for } N = 30 \]
+  </div>
+  <span class="no">(7.4)</span>
+</div>
+<p>
+  In that time a ball moving at 10 m/s travels \(10^{-11}\) m. Thirty halvings
+  are enough.
+</p>
+<p>
+  Two details of how \(G\) is evaluated. Each evaluation is one flight of length
+  \(\tau\) taken from the start of the step, not a chain of smaller flights from
+  the previous guess, so the thirty evaluations do not pile up error on one
+  another. And the cost is thirty flights only in the steps that contain a
+  contact. A shot of one second is a thousand steps, and one or two of them have
+  a bounce.
+</p>
+<p>
+  Faster methods than bisection exist. Bisection is used because it needs
+  nothing from \(G\) except its sign, and for that reason it cannot fail: the
+  contact is always inside the interval it keeps.
+</p>
+
+<h3><span class="n">7.5</span>One step with a bounce inside it</h3>
+<p>
+  With the instant in hand, a step that contains a contact is done in pieces:
+</p>
+<ol>
+  <li>Fly the whole step, as if there were no table.</li>
+  <li>
+    Compare the gap before and after. If it did not go from positive to zero or
+    negative, there was no contact and that flight is the answer.
+  </li>
+  <li>
+    Otherwise find the instant of contact \(\tau_c\) by bisection, and fly from
+    the start of the step only up to it.
+  </li>
+  <li>
+    Check that the ball is over the table there: no further than 1.37 m from its
+    centre along its length and 0.7625 m across its width. If it is not, the
+    ball has passed beside the table or beyond its end, and the flight of the
+    first item stands.
+  </li>
+  <li>
+    Apply the hit of chapter 6 with the data of the table: normal \((0, 1, 0)\),
+    surface at rest, restitution 0.90 and friction 0.25. The position does not
+    change. The velocity and the spin do.
+  </li>
+  <li>
+    Fly the rest of the step, \(\Delta t - \tau_c\), from the state just after the
+    bounce.
+  </li>
+</ol>
+<p>
+  One adjustment is needed between the last two items, and it comes from how the
+  bisection ends. The bisection keeps two times: <code>early</code>, at which
+  the gap is still positive, and <code>late</code>, at which it no longer is. It
+  returns <code>late</code>. So the instant it hands back, \(\tau_{\text{late}}\), is not the exact contact \(\tau_c\). It is an instant at which the ball has already crossed, by the
+  distance it covers during the uncertainty of (7.4). The topspin shot of
+  section 7.3 reaches the table falling at 3.04 m/s, so
+</p>
+<div class="eq" id="eq-7-5">
+  <div class="m">
+    \[ G(\tau_{\text{late}}) \approx -3.04 \times 9 \times 10^{-13} = -2.7 \times 10^{-12}\ \text{m} \]
+  </div>
+  <span class="no">(7.5)</span>
+</div>
+<p>
+  Measured in the program, it is \(-2.7 \times 10^{-12}\) m. The bounce does not
+  move the ball, so the ball leaves the table from that slightly negative gap.
+</p>
+<p>
+  For an ordinary bounce this does no harm. The ball leaves at a few metres per
+  second and its gap is positive again long before the step is over. The harm
+  comes with a weak bounce. A ball that leaves slowly enough rises and falls
+  back inside a single step. That step begins with a negative gap, the one of
+  (7.5), and ends with a negative gap. The rule of the second item looks for a
+  step that goes from positive to not positive, does not find one, and the
+  contact is missed. The ball goes through the table.
+</p>
+<p>
+  Table 7.2 shows it happening. A ball is dropped from 5 cm above the table and
+  left to bounce for 3 s, with and without the adjustment that follows.
+</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 7.2.</b>
+      A ball dropped from 5 cm above the table, followed for 3 s.
+    </caption>
+    <tr>
+      <th>After each bounce</th>
+      <th>Bounces recognised</th>
+      <th>Where the ball is after 3 s</th>
+    </tr>
+    <tr>
+      <td>the ball is left where it is</td>
+      <td>46</td>
+      <td>5.12 m below the table</td>
+    </tr>
+    <tr>
+      <td>the ball is moved 10⁻⁶ m away from the table</td>
+      <td>574</td>
+      <td>on the table</td>
+    </tr>
+  </table>
+</div>
+
+<div class="box assume">
+  <span class="lbl">Assumption 8 · Clearance after a bounce</span>
+  <p>
+    After a bounce the ball is moved \(10^{-6}\) m away from the table, so that
+    the next step begins with a positive gap and the next contact can be
+    recognised. This is a device of the computation, not physics. It is about
+    400&nbsp;000 times the distance by which the ball had crossed, and still far
+    below every other error in the model.
+  </p>
+</div>
+
+<p>
+  Two situations are left out. A second contact inside the same step is not
+  looked for: after a bounce the ball needs far longer than a millisecond to
+  come back down. And a ball lying on the table is not handled. It keeps
+  bouncing lower and lower, 574 times in Table 7.2, and the notes do not yet say
+  when to call it at rest.
+</p>
+
+<h3><span class="n">7.6</span>The loop</h3>
+<p>
+  The code adds four functions. It uses two from earlier chapters without
+  changing them: <code>rk4_step(state, duration)</code>, the flight of chapter
+  4, and <code>hit(...)</code>, the contact rule of chapter 6. In the state, the
+  entries 0, 1, 2 are the position, 3, 4, 5 the velocity and 6, 7, 8 the spin,
+  so <code>state[1]</code> is the height of the centre.
+</p>
+<pre>
+TABLE_HEIGHT = 0.76  # top of the table above the floor, m
+TABLE_HALF_LENGTH = 1.37  # the table is 2.74 m long
+TABLE_HALF_WIDTH = 0.7625  # and 1.525 m wide
+TABLE_NORMAL = [0, 1, 0]  # it faces up
+AT_REST = [0, 0, 0]  # and does not move
+
+HALVINGS = 30  # steps of the bisection
+CLEARANCE = 1e-6  # m, how far above the table a bounce leaves the ball
+
+
+def gap_to_table(state):
+    # height of the lowest point of the ball above the table
+    return state[1] - TABLE_HEIGHT - BALL_RADIUS
+
+
+def over_table(state):
+    within_length = abs(state[0]) &lt;= TABLE_HALF_LENGTH
+    within_width = abs(state[2]) &lt;= TABLE_HALF_WIDTH
+    return within_length and within_width
+
+
+def time_of_contact(state, duration):
+    # the gap is positive after `early` and not positive after `late`
+    early, late = 0.0, duration
+    for _ in range(HALVINGS):
+        middle = (early + late) / 2
+        if gap_to_table(rk4_step(state, middle)) &gt; 0:
+            early = middle
+        else:
+            late = middle
+    return late
+
+
+def step(state, dt):
+    after_flight = rk4_step(state, dt)
+
+    # no contact inside this step: the flight is the whole answer
+    starts_above = gap_to_table(state) &gt; 0
+    ends_below = gap_to_table(after_flight) &lt;= 0
+    if not (starts_above and ends_below):
+        return after_flight
+
+    # fly only up to the instant of contact
+    contact_time = time_of_contact(state, dt)
+    at_contact = rk4_step(state, contact_time)
+    if not over_table(at_contact):
+        return after_flight
+
+    # the bounce: same position, new velocity and spin
+    position = at_contact[0:3]
+    velocity = at_contact[3:6]
+    spin = at_contact[6:9]
+    velocity, spin = hit(
+        velocity, spin, TABLE_NORMAL, AT_REST, TABLE_RESTITUTION, TABLE_FRICTION
+    )
+    position[1] = position[1] + CLEARANCE
+
+    # fly the rest of the step from there
+    return rk4_step(position + velocity + spin, dt - contact_time)</pre>
+<p>
+  <code>gap_to_table</code> is (7.1). <code>time_of_contact</code> is the
+  bisection of section 7.4: <code>early</code> and <code>late</code> are the two
+  ends of the interval that contains the contact, and each pass through the loop
+  replaces one of them by the middle. <code>step</code> is the list of section
+  7.5, in the same order. A simulation is then nothing more than calling
+  <code>step</code> again and again, each time with the state the previous call
+  returned.
+</p>
+
+<div class="box example">
+  <span class="lbl"
+    >Worked example 7.1 · The same shot with three spins, and a table under
+    it</span
+  >
+  <p>
+    Launch the shot of the earlier chapters three times: from \(p_x = -1\) m,
+    lowest point 40 cm above the table, 5 m/s forward and 1 m/s upward, without
+    spin, with 3000 rpm of topspin and with 3000 rpm of backspin. Chapter 3
+    stopped these shots when they reached the table. Now they bounce.
+  </p>
+  <div class="tbl">
+    <table>
+      <caption>
+        <b>Table 7.3.</b>
+        The first bounce of the same shot with three spins.
+      </caption>
+      <tr>
+        <th>Spin at launch</th>
+        <th>Lands at</th>
+        <th>Arrives, forward and down</th>
+        <th>Leaves, forward and up</th>
+        <th>Leaves at</th>
+        <th>Spin after</th>
+      </tr>
+      <tr>
+        <td>none</td>
+        <td>0.841 m</td>
+        <td>4.02 and 2.81 m/s</td>
+        <td>2.69 and 2.53 m/s</td>
+        <td>43° above the table</td>
+        <td>956 rpm of topspin</td>
+      </tr>
+      <tr>
+        <td>topspin 3000 rpm</td>
+        <td>0.633 m</td>
+        <td>3.95 and 3.04 m/s</td>
+        <td>4.78 and 2.74 m/s</td>
+        <td>30° above the table</td>
+        <td>2281 rpm of topspin</td>
+      </tr>
+      <tr>
+        <td>backspin 3000 rpm</td>
+        <td>1.121 m</td>
+        <td>4.06 and 2.57 m/s</td>
+        <td>2.84 and 2.31 m/s</td>
+        <td>39° above the table</td>
+        <td>1960 rpm of backspin</td>
+      </tr>
+    </table>
+  </div>
+  <p>
+    The column “Lands at” of Table 7.3 is the flight of chapter 3: topspin pulls the ball down early and backspin holds it up. Its values are 4 to 5 mm shorter than those of Table 3.1, which gave 0.846, 0.637 and 1.125 m. The shots are the same. Here the flight is the step of chapter 4, and the landing is taken at the instant of contact and not at the end of the step in which the ball crossed the table. The columns “Leaves, forward
+    and up” and “Leaves at” are the bounce of chapter 5 acting on what the
+    flight delivered. The ball with topspin is the only one that leaves the
+    table faster forward than it arrived, 4.78 against 3.95 m/s, and it leaves
+    lowest, at 30°. The other two are braked by the table and come off it more
+    steeply. Figure 7.3 shows the three paths.
+  </p>
+</div>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 700 300"
+      role="img"
+      aria-label="Paths of the same shot with no spin, topspin and backspin, each bouncing once on the table"
+    >
+      <line
+        x1="50"
+        y1="240"
+        x2="544"
+        y2="240"
+        class="s-table"
+        stroke-width="5"
+      />
+      <line
+        x1="270"
+        y1="238"
+        x2="270"
+        y2="179"
+        class="s-ink"
+        stroke-width="3"
+      />
+      <line
+        x1="50"
+        y1="240"
+        x2="50"
+        y2="30"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="58" y="26">height above the table (m)</text>
+      <text x="650" y="282" text-anchor="end">x (m)</text>
+      <g class="f-mute">
+        <text x="42" y="164" text-anchor="end">0.2</text>
+        <text x="42" y="84" text-anchor="end">0.4</text>
+        <text x="70" y="262" text-anchor="middle">−1</text>
+        <text x="170" y="262" text-anchor="middle">−0.5</text>
+        <text x="270" y="262" text-anchor="middle">0</text>
+        <text x="370" y="262" text-anchor="middle">0.5</text>
+        <text x="470" y="262" text-anchor="middle">1</text>
+        <text x="570" y="262" text-anchor="middle">1.5</text>
+        <text x="278" y="176">net</text>
+        <text x="548" y="226">end of the table</text>
+      </g>
+      <polyline
+        points="70.0,80.0 75.0,78.1 80.0,76.2 84.9,74.5 89.9,72.8 94.8,71.3 99.7,69.9 104.7,68.5 109.6,67.3 114.4,66.2 119.3,65.1 124.2,64.2 129.0,63.4 133.8,62.7 138.6,62.0 143.4,61.5 148.2,61.1 153.0,60.7 157.8,60.5 162.5,60.4 167.3,60.4 172.0,60.4 176.7,60.6 181.4,60.8 186.1,61.2 190.8,61.7 195.4,62.2 200.1,62.9 204.7,63.6 209.4,64.4 214.0,65.4 218.6,66.4 223.2,67.5 227.8,68.8 232.3,70.1 236.9,71.5 241.4,73.0 246.0,74.6 250.5,76.3 255.0,78.1 259.5,80.0 264.0,81.9 268.5,84.0 272.9,86.2 277.4,88.4 281.8,90.8 286.2,93.2 290.7,95.7 295.1,98.3 299.5,101.1 303.9,103.9 308.2,106.8 312.6,109.7 316.9,112.8 321.3,116.0 325.6,119.2 329.9,122.6 334.2,126.0 338.5,129.5 342.8,133.1 347.1,136.8 351.3,140.6 355.6,144.5 359.8,148.5 364.1,152.5 368.3,156.6 372.5,160.9 376.7,165.2 380.9,169.6 385.0,174.1 389.2,178.6 393.3,183.3 397.5,188.0 401.6,192.9 405.7,197.8 409.8,202.8 413.9,207.8 418.0,213.0 422.1,218.3 426.1,223.6 430.2,229.0 434.2,234.5 438.2,240.0 438.2,239.9 440.9,234.9 443.6,230.0 446.3,225.2 449.0,220.6 451.6,216.0 454.3,211.6 457.0,207.2 459.6,203.0 462.3,198.9 464.9,194.9 467.6,191.0 470.2,187.2 472.9,183.5 475.5,179.9 478.1,176.5 480.8,173.1 483.4,169.9 486.0,166.7 488.6,163.7 491.3,160.8 493.9,158.0 496.5,155.2 499.1,152.6 501.7,150.1 504.3,147.7 506.9,145.4 509.5,143.3 512.1,141.2 514.7,139.2 517.3,137.3 519.8,135.6 522.4,133.9 525.0,132.3 527.6,130.9 530.1,129.5 532.7,128.3 535.3,127.1 537.8,126.1 540.4,125.2 542.9,124.3 545.5,123.6 548.0,123.0 550.6,122.4 553.1,122.0 555.6,121.7 558.2,121.5 560.7,121.3 563.2,121.3 565.7,121.4 568.2,121.6 570.8,121.9 573.3,122.3 575.8,122.8 578.3,123.3 580.8,124.0 583.3,124.8 585.8,125.7 588.2,126.7 590.7,127.8 593.2,129.0 595.7,130.3 598.1,131.7 600.6,133.1 603.1,134.7 605.5,136.4 608.0,138.2 610.4,140.1 612.9,142.1 615.3,144.2 617.8,146.3 620.2,148.6 622.6,151.0 625.0,153.5 627.5,156.0 629.9,158.7 632.3,161.5 634.7,164.3 637.1,167.3 639.5,170.3 641.9,173.5 644.3,176.7 646.6,180.1 649.0,183.5"
+        class="s-ink f-none"
+        stroke-width="2"
+      />
+      <polyline
+        points="70.0,80.0 75.0,78.1 80.0,76.3 84.9,74.6 89.9,73.0 94.8,71.6 99.8,70.2 104.7,69.1 109.6,68.0 114.5,67.0 119.4,66.2 124.3,65.5 129.1,64.9 134.0,64.5 138.8,64.1 143.6,63.9 148.4,63.8 153.2,63.8 158.0,64.0 162.8,64.2 167.5,64.6 172.3,65.1 177.0,65.7 181.7,66.4 186.4,67.3 191.1,68.2 195.8,69.3 200.4,70.5 205.1,71.8 209.7,73.2 214.3,74.7 219.0,76.4 223.5,78.1 228.1,80.0 232.7,82.0 237.2,84.1 241.8,86.3 246.3,88.6 250.8,91.0 255.3,93.6 259.8,96.2 264.2,99.0 268.7,101.9 273.1,104.9 277.6,108.0 282.0,111.2 286.3,114.5 290.7,117.9 295.1,121.4 299.4,125.0 303.8,128.8 308.1,132.6 312.4,136.6 316.7,140.6 320.9,144.8 325.2,149.1 329.4,153.4 333.6,157.9 337.8,162.5 342.0,167.2 346.2,172.0 350.3,176.9 354.5,181.9 358.6,187.0 362.7,192.1 366.8,197.4 370.9,202.8 374.9,208.3 379.0,213.9 383.0,219.6 387.0,225.4 391.0,231.3 394.9,237.3 396.7,240.0 399.3,237.0 404.1,231.6 408.9,226.4 413.6,221.3 418.3,216.4 423.1,211.6 427.8,206.9 432.5,202.3 437.2,197.9 441.9,193.5 446.5,189.4 451.2,185.3 455.9,181.4 460.5,177.5 465.2,173.9 469.8,170.3 474.4,166.8 479.0,163.5 483.6,160.3 488.2,157.3 492.8,154.3 497.3,151.5 501.9,148.8 506.4,146.2 511.0,143.7 515.5,141.3 520.0,139.1 524.5,137.0 529.0,135.0 533.5,133.1 538.0,131.4 542.4,129.7 546.9,128.2 551.3,126.8 555.8,125.5 560.2,124.3 564.6,123.2 569.0,122.3 573.4,121.4 577.8,120.7 582.2,120.1 586.6,119.6 590.9,119.2 595.3,119.0 599.6,118.8 603.9,118.8 608.2,118.9 612.5,119.0 616.8,119.3 621.1,119.7 625.4,120.3 629.6,120.9 633.9,121.6 638.1,122.5 642.4,123.4 646.6,124.5"
+        class="s-force f-none"
+        stroke-width="2.4"
+      />
+      <polyline
+        points="70.0,80.0 75.0,78.0 80.0,76.2 84.9,74.4 89.9,72.7 94.8,71.0 99.7,69.5 104.6,68.0 109.5,66.6 114.4,65.3 119.2,64.1 124.0,62.9 128.9,61.8 133.7,60.9 138.5,59.9 143.3,59.1 148.0,58.4 152.8,57.7 157.5,57.1 162.2,56.6 167.0,56.1 171.7,55.8 176.4,55.5 181.0,55.3 185.7,55.2 190.3,55.1 195.0,55.2 199.6,55.3 204.2,55.5 208.8,55.7 213.4,56.1 218.0,56.5 222.6,57.0 227.1,57.6 231.7,58.2 236.2,59.0 240.7,59.8 245.3,60.7 249.8,61.6 254.3,62.7 258.7,63.8 263.2,65.0 267.7,66.2 272.1,67.6 276.6,69.0 281.0,70.5 285.4,72.0 289.9,73.7 294.3,75.4 298.7,77.2 303.1,79.0 307.4,81.0 311.8,83.0 316.2,85.1 320.5,87.3 324.9,89.5 329.2,91.8 333.5,94.2 337.9,96.6 342.2,99.2 346.5,101.8 350.8,104.5 355.1,107.2 359.3,110.0 363.6,112.9 367.9,115.9 372.1,118.9 376.4,122.1 380.6,125.2 384.8,128.5 389.1,131.8 393.3,135.2 397.5,138.7 401.7,142.3 405.9,145.9 410.1,149.6 414.3,153.3 418.5,157.2 422.6,161.1 426.8,165.0 431.0,169.1 435.1,173.2 439.3,177.4 443.4,181.6 447.5,185.9 451.7,190.3 455.8,194.8 459.9,199.3 464.0,203.9 468.1,208.6 472.2,213.3 476.3,218.1 480.4,223.0 484.4,227.9 488.5,232.9 492.6,238.0 494.2,240.0 495.9,237.2 498.7,232.7 501.6,228.3 504.4,224.0 507.2,219.8 510.0,215.6 512.8,211.6 515.6,207.7 518.3,203.9 521.1,200.2 523.8,196.5 526.6,193.0 529.3,189.6 532.1,186.2 534.8,183.0 537.5,179.8 540.2,176.8 542.9,173.8 545.6,171.0 548.3,168.2 551.0,165.5 553.7,163.0 556.4,160.5 559.0,158.1 561.7,155.8 564.4,153.6 567.0,151.5 569.7,149.5 572.3,147.6 574.9,145.7 577.6,144.0 580.2,142.4 582.8,140.8 585.4,139.4 588.0,138.0 590.6,136.8 593.2,135.6 595.8,134.5 598.4,133.6 601.0,132.7 603.6,131.9 606.2,131.2 608.7,130.6 611.3,130.0 613.9,129.6 616.4,129.3 619.0,129.0 621.5,128.9 624.1,128.8 626.6,128.9 629.2,129.0 631.7,129.2 634.3,129.5 636.8,129.9 639.3,130.4 641.8,131.0 644.4,131.7 646.9,132.4 649.4,133.3"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <line x1="84" y1="184" x2="108" y2="184" class="s-ink" stroke-width="2" />
+      <text x="114" y="188">no spin</text>
+      <line
+        x1="84"
+        y1="204"
+        x2="108"
+        y2="204"
+        class="s-force"
+        stroke-width="2.4"
+      />
+      <text x="114" y="208">topspin</text>
+      <line
+        x1="84"
+        y1="224"
+        x2="108"
+        y2="224"
+        class="s-acc"
+        stroke-width="2.4"
+      />
+      <text x="114" y="228">backspin</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 7.3.</b> The three shots of Table 7.3. Each path is the flight of
+    chapter 4, a bounce found and applied as in section 7.5, and the flight
+    again.
+  </figcaption>
+</figure>
+
+<div class="box result">
+  <span class="lbl">Where chapter 7 leaves us</span>
+  <p>
+    The gap (7.1) is the distance between the ball and the table, and a step in
+    which it goes from positive to not positive contains a contact. Bisection
+    (7.4) finds the instant of that contact as precisely as wanted, using
+    nothing but the sign of the gap. The step is then flown in two parts with
+    the hit of chapter 6 between them. With that, one function,
+    <code>step</code>, carries the ball through flight and bounce.
+  </p>
+</div>

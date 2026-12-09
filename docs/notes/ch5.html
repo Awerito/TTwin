@@ -1,0 +1,991 @@
+<style>
+  .tbl caption {
+    caption-side: top;
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--muted);
+    padding-bottom: 0.4rem;
+  }
+  .tbl caption b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+</style>
+
+<h2 id="s5"><span class="n">5</span>The bounce on the table</h2>
+
+<h3><span class="n">5.1</span>What is missing</h3>
+<p>
+  The ball of the first four chapters flies correctly, and then falls straight
+  through the table. Nothing in the rule of flight knows the table is there.
+</p>
+<p>
+  A bounce cannot be added as one more force inside the rule of flight, and the
+  reason is its time scale. The ball touches the table for about a thousandth of
+  a second. During that instant the table pushes on it with a force hundreds of
+  times its weight, and that force rises and falls as the ball squashes and
+  recovers. Following it would need a model of how a ball deforms, and steps a
+  thousand times smaller than the ones used for the flight.
+</p>
+<p>
+  So the bounce is handled differently. We do not follow it. We ask one question
+  only:
+  <b
+    >knowing the velocity and the spin just before the ball touches the table,
+    what are they just after?</b
+  >
+  The bounce becomes a rule that turns a "before" into an "after".
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="15 0 600 200"
+      role="img"
+      aria-label="A ball just before and just after bouncing on the table"
+    >
+      <line
+        x1="95"
+        y1="160"
+        x2="535"
+        y2="160"
+        class="s-table"
+        stroke-width="5"
+      />
+      <path d="M190 70 L300 140 L410 70" class="s-mute dash f-none" />
+      <circle
+        cx="300"
+        cy="140"
+        r="20"
+        class="f-none s-mute dash"
+        stroke-width="1.5"
+      />
+      <circle cx="190" cy="70" r="20" class="f-ball s-ink" />
+      <line
+        x1="190"
+        y1="70"
+        x2="246"
+        y2="106"
+        class="s-ink"
+        stroke-width="2.2"
+        marker-end="url(#a-ink)"
+      />
+      <circle cx="410" cy="70" r="20" class="f-ball s-ink" />
+      <line
+        x1="410"
+        y1="70"
+        x2="466"
+        y2="34"
+        class="s-ink"
+        stroke-width="2.2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="160" y="74" text-anchor="end">before</text>
+      <text x="440" y="90">after</text>
+      <text x="300" y="186" text-anchor="middle" class="f-mute">
+        the bounce itself: not followed
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 5.1.</b> The bounce as a rule. The arrows are the velocity just
+    before and just after. What happens while the ball touches the table (dashed
+    outline) is not computed.
+  </figcaption>
+</figure>
+
+<h3><span class="n">5.2</span>Modelling the hit</h3>
+<p>
+  We need a mathematical description of the push of the table that does not
+  require knowing its shape. Start from what the push does to the ball.
+</p>
+<p>
+  Newton's law from chapter 1 says mass times the rate of change of velocity
+  equals the force, \(m\,\dd v/\dd t = F\). Integrate both sides over the
+  contact, from an instant \(t_1\) just before it to an instant \(t_2\) just
+  after:
+</p>
+<div class="eq" id="eq-5-1">
+  <div class="m">
+    \[ \int_{t_1}^{t_2} m\,\frac{\dd v}{\dd t}\,\dd t = \int_{t_1}^{t_2} F\,\dd
+    t \]
+  </div>
+  <span class="no">(5.1)</span>
+</div>
+<p>
+  On the left, the integral of a derivative is the function evaluated at the two
+  ends: \(m\,[\,v(t_2) - v(t_1)\,]\). Those two values are the velocity just
+  after and just before, written \(v^{+}\) and \(v^{-}\). The sign says on which
+  side of the hit the value is taken, and the same marks are used for every
+  quantity that a hit changes. The right side, the integral of the force over
+  the contact, is called the
+  <b>impulse</b>, written \(J\):
+</p>
+<div class="eq" id="eq-5-2">
+  <div class="m">
+    \[ m\,(v^{+} - v^{-}) = J, \qquad J = \int_{t_1}^{t_2} F\,\dd t \]
+  </div>
+  <span class="no">(5.2)</span>
+</div>
+<p>
+  Equation (5.2) holds the fact that makes the problem solvable. The change of
+  velocity depends on the force only through \(J\), its integral. How the force
+  was spread over the contact does not appear. A hard push for a short time and
+  a gentle push for a long time, with the same integral, leave the ball with the
+  same velocity. So we are free to replace the real force, whose shape we do not
+  know, by the simplest force that has the same integral.
+</p>
+<p>
+  Take a force that is constant during a time \(\varepsilon\) centred on the
+  instant of the bounce, \(t_c\), and zero the rest of the time. For its
+  integral to be \(J\), its height has to be \(J/\varepsilon\). While it acts,
+  the velocity changes at the constant rate \(J/(m\,\varepsilon)\), so it climbs
+  in a straight line during the time \(\varepsilon\), by a total of \(J/m\).
+  This is the first column of Figure 5.2.
+</p>
+<p>
+  Now halve \(\varepsilon\). The force is twice as tall. The velocity climbs
+  twice as steeply for half the time, and its total change is still \(J/m\).
+  Keep shortening the contact: the force becomes a taller and narrower spike,
+  and the velocity a steeper and steeper ramp. In the limit \(\varepsilon \to
+  0\) the ramp is a jump.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="15 0 640 325"
+      role="img"
+      aria-label="A push of fixed total made shorter and shorter until it becomes a Dirac delta, with the velocity it produces"
+    >
+      <text x="45" y="16">force</text>
+      <text x="45" y="204">velocity</text>
+      <line x1="45" y1="150" x2="175" y2="150" class="s-ink" />
+      <line x1="45" y1="300" x2="175" y2="300" class="s-ink" />
+      <line x1="110" y1="150" x2="110" y2="300" class="s-mute dot" />
+      <rect
+        x="70.0"
+        y="126"
+        width="80"
+        height="24"
+        class="f-force s-force"
+        fill-opacity=".25"
+      />
+      <path
+        d="M48 285 L70.0 285 L150.0 235 L172 235"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <text x="110" y="172" text-anchor="middle" class="f-mute">lasts ε</text>
+      <line x1="195" y1="150" x2="325" y2="150" class="s-ink" />
+      <line x1="195" y1="300" x2="325" y2="300" class="s-ink" />
+      <line x1="260" y1="150" x2="260" y2="300" class="s-mute dot" />
+      <rect
+        x="240.0"
+        y="102"
+        width="40"
+        height="48"
+        class="f-force s-force"
+        fill-opacity=".25"
+      />
+      <path
+        d="M198 285 L240.0 285 L280.0 235 L322 235"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <text x="260" y="172" text-anchor="middle" class="f-mute">
+        half as long
+      </text>
+      <line x1="345" y1="150" x2="475" y2="150" class="s-ink" />
+      <line x1="345" y1="300" x2="475" y2="300" class="s-ink" />
+      <line x1="410" y1="150" x2="410" y2="300" class="s-mute dot" />
+      <rect
+        x="402.0"
+        y="30"
+        width="16"
+        height="120"
+        class="f-force s-force"
+        fill-opacity=".25"
+      />
+      <path
+        d="M348 285 L402.0 285 L418.0 235 L472 235"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <text x="410" y="172" text-anchor="middle" class="f-mute">
+        shorter still
+      </text>
+      <line x1="495" y1="150" x2="625" y2="150" class="s-ink" />
+      <line x1="495" y1="300" x2="625" y2="300" class="s-ink" />
+      <line x1="560" y1="150" x2="560" y2="300" class="s-mute dot" />
+      <line
+        x1="560"
+        y1="150"
+        x2="560"
+        y2="36"
+        class="s-force"
+        stroke-width="2.8"
+        marker-end="url(#a-force)"
+      />
+      <path
+        d="M498 285 L560 285 L560 235 L622 235"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <text x="560" y="172" text-anchor="middle" class="f-mute">the limit</text>
+      <text x="150" y="112" text-anchor="middle" class="f-force">area J</text>
+      <text x="300" y="88" text-anchor="middle" class="f-force">area J</text>
+      <text x="450" y="64" text-anchor="end" class="f-force">area J</text>
+      <text x="560" y="24" text-anchor="middle" class="f-force">
+        J δ(t − t_c)
+      </text>
+      <line
+        x1="612"
+        y1="285"
+        x2="612"
+        y2="235"
+        class="s-mute"
+        marker-start="url(#a-mute)"
+        marker-end="url(#a-mute)"
+      />
+      <text x="606" y="264" text-anchor="end" class="f-acc">J / m</text>
+      <text x="560" y="320" text-anchor="middle" class="f-mute">
+        instant of the bounce
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 5.2.</b> Top row: the same total push \(J\), delivered in less and
+    less time. The force becomes a taller, narrower spike, and in the limit a
+    Dirac delta, drawn as an arrow. Bottom row: the velocity each of those
+    forces produces. The ramp gets steeper and in the limit is a jump. Its
+    height is \(J/m\) in all four.
+  </figcaption>
+</figure>
+
+<p>
+  Take the spike with area 1 and let \(\varepsilon \to 0\). This is called the
+  <b>Dirac delta</b>, \(\delta(t)\). It is zero for every \(t \ne 0\), and yet
+  \(\int \delta(t)\,\dd t = 1\). No ordinary function can be zero everywhere
+  except at one point and still enclose an area, so the delta is not one: it is
+  defined by that limit, and it is always used inside an integral. It is drawn
+  as an arrow at the point where it acts, labelled with its area, as in the last
+  column of Figure 5.2.
+</p>
+<p>
+  The hit of the table on the ball is modelled as a delta placed at the instant
+  of the bounce and scaled by the impulse:
+</p>
+<div class="eq" id="eq-5-3">
+  <div class="m">\[ F(t) = J\,\delta(t - t_c) \]</div>
+  <span class="no">(5.3)</span>
+</div>
+<p>
+  Put it into Newton's law and integrate from a time before the bounce up to a
+  time \(t\):
+</p>
+<div class="eq" id="eq-5-4">
+  <div class="m">
+    \[ m\,\frac{\dd v}{\dd t} = J\,\delta(t - t_c) \quad\Longrightarrow\quad
+    v(t) = v^{-} + \frac{J}{m}\,\theta(t - t_c) \]
+  </div>
+  <span class="no">(5.4)</span>
+</div>
+<p>
+  Here \(\theta\) is the unit step, 0 before \(t_c\) and 1 after it, which is
+  what the delta integrates to. This is the bottom of the last column of Figure
+  5.2, and it is (5.2) again. Three consequences follow from (5.3), and they are
+  what makes a bounce cheap to compute:
+</p>
+<ul>
+  <li>
+    The velocity jumps. It is the integral of a delta, and a delta integrates to
+    a step.
+  </li>
+  <li>
+    The position does not. It is the integral of the velocity, and the integral
+    of a step is continuous: a straight line that changes slope at \(t_c\), with
+    no jump. The ball is in the same place before and after.
+  </li>
+  <li>
+    Gravity and the air do not count. They are finite. The integral of a finite
+    function over an interval of zero length is zero. Only a delta, infinite at
+    that one instant, leaves something behind. For a sense of scale, during a
+    real contact of a thousandth of a second gravity changes the velocity by
+    \(9.81 \times 0.001 = 0.01\) m/s.
+  </li>
+</ul>
+
+<div class="box assume">
+  <span class="lbl">Assumption 4 · The hit is a delta</span>
+  <p>
+    The force of the table on the ball is \(J\,\delta(t - t_c)\), equation
+    (5.3). The bounce takes no time, the position does not change during it, and
+    no other force acts while it happens.
+  </p>
+</div>
+
+<p>
+  With this model a bounce is completely described by one quantity, the impulse
+  \(J\). In three dimensions it is a vector: a vertical part, the table pushing
+  up, and a horizontal part, the table rubbing sideways. Each comes from a
+  different piece of physics. The vertical part is the next section and the
+  horizontal part the two after it. Once \(J\) is known, (5.2) gives the new
+  velocity.
+</p>
+
+<h3><span class="n">5.3</span>Straight down, no spin</h3>
+<p>
+  Start with the simplest bounce: a ball without spin falling straight onto the
+  table. It arrives moving down and leaves moving up, a little slower than it
+  came, because part of its energy is lost in the squashing.
+</p>
+<p>
+  How much slower is a property of the ball and the table together, and it is
+  measured. The fraction of the speed that survives is called the
+  <b>coefficient of restitution</b>, \(e\). Writing \(v_y\) for the vertical
+  velocity, positive upward as always:
+</p>
+<div class="eq" id="eq-5-5">
+  <div class="m">\[ v_y^{+} = -e\,v_y^{-} \]</div>
+  <span class="no">(5.5)</span>
+</div>
+<p>
+  The minus sign turns "down" into "up". With \(e = 1\) the ball would leave as
+  fast as it came. With \(e = 0\) it would stay on the table like a lump of
+  clay. For a table tennis ball on a table, \(e = 0.90\).
+</p>
+<p>
+  The value of \(e\) is measured with a drop test. Drop a ball from rest from a
+  height \(h^{-}\) and measure the height \(h^{+}\) it comes back to. Without
+  air, chapter 1 gives the speed \(v\) and the distance fallen \(h\) after a
+  time \(t\):
+</p>
+<div class="eq" id="eq-5-6">
+  <div class="m">\[ v = g\,t, \qquad h = \tfrac12\,g\,t^2 \]</div>
+  <span class="no">(5.6)</span>
+</div>
+<p>Eliminate \(t\) by putting \(t = v/g\) from the first into the second:</p>
+<div class="eq" id="eq-5-7">
+  <div class="m">\[ h = \frac{v^2}{2g} \]</div>
+  <span class="no">(5.7)</span>
+</div>
+<p>
+  This relates a height to the speed at the bottom of it, and it holds on the
+  way up as well as on the way down. The ball falls from \(h^{-}\), arrives with
+  the velocity \(v_y^{-}\), and by (5.5) leaves with \(v_y^{+} = -e\,v_y^{-}\).
+  Use (5.7) for the height \(h^{+}\) it then climbs to. Only the square of the
+  velocity enters, so the signs do not matter:
+</p>
+<div class="eq" id="eq-5-8">
+  <div class="m">
+    \[ h^{+} = \frac{(v_y^{+})^2}{2g} = \frac{(e\,v_y^{-})^2}{2g} =
+    e^2\,\frac{(v_y^{-})^2}{2g} = e^2\,h^{-} \quad\Longrightarrow\quad e =
+    \sqrt{\frac{h^{+}}{h^{-}}} \]
+  </div>
+  <span class="no">(5.8)</span>
+</div>
+<p>A ball dropped from 30 cm comes back to \(0.90^2 \times 30 = 24\) cm.</p>
+
+<div class="box assume">
+  <span class="lbl">Assumption 5 · Constant restitution</span>
+  <p>
+    These notes use \(e = 0.90\) for every bounce on the table, whatever the
+    speed and the spin.
+  </p>
+</div>
+
+<p>
+  Rule (5.5) fixes the velocity after the bounce, so (5.2) tells us the push the
+  table gave. Put (5.5) into (5.2):
+</p>
+<div class="eq" id="eq-5-9">
+  <div class="m">
+    \[ J_y = m\,\bigl(-e\,v_y^{-} - v_y^{-}\bigr) = -m\,(1+e)\,v_y^{-} \]
+  </div>
+  <span class="no">(5.9)</span>
+</div>
+<p>
+  The ball arrives moving down, so \(v_y^{-}\) is negative and \(J_y\) comes out
+  positive: the table pushes up. We will need this number in a moment, because
+  it limits how much friction the table can provide.
+</p>
+
+<h3><span class="n">5.4</span>Arriving at an angle: what happens sideways</h3>
+<p>
+  A real ball arrives moving forward as well as down. The vertical part is
+  handled by (5.5). What about the forward part?
+</p>
+<p>
+  A flat table can push <em>up</em> on the ball by being in its way. It can only
+  push <em>sideways</em> on it by rubbing: friction. On a perfectly slippery
+  table the ball would keep its forward speed untouched. On a real one, friction
+  acts wherever the ball slides over the surface, and it always acts against the
+  sliding.
+</p>
+<p>
+  So the question is: is the ball sliding over the table, and how fast? The ball
+  touches the table at a single point, its bottom. What friction feels is the
+  motion of <em>that point</em>, not of the centre. And the bottom of a spinning
+  ball does not move like its centre.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 600 215"
+      role="img"
+      aria-label="Velocity of the bottom point of a ball with topspin"
+    >
+      <line
+        x1="100"
+        y1="177"
+        x2="500"
+        y2="177"
+        class="s-table"
+        stroke-width="5"
+      />
+      <circle cx="300" cy="105" r="70" class="f-ball s-ink" />
+      <path
+        d="M253 37.8 A82 82 0 0 1 347 37.8"
+        class="s-spin f-none"
+        stroke-width="2.2"
+        marker-end="url(#a-spin)"
+      />
+      <text x="300" y="20" text-anchor="middle" class="f-spin">topspin</text>
+      <circle cx="300" cy="105" r="3.5" class="f-ink" />
+      <line
+        x1="300"
+        y1="105"
+        x2="392"
+        y2="105"
+        class="s-ink"
+        stroke-width="2.4"
+        marker-end="url(#a-ink)"
+      />
+      <text x="400" y="110">forward speed</text>
+      <circle cx="300" cy="172" r="3.5" class="f-ink" />
+      <line
+        x1="296"
+        y1="166"
+        x2="226"
+        y2="166"
+        class="s-spin"
+        stroke-width="2.4"
+        marker-end="url(#a-spin)"
+      />
+      <text x="218" y="170" text-anchor="end" class="f-spin">
+        ω r, backward
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 5.3.</b> A ball flying to the right with topspin. Its centre moves
+    forward. The spin carries its bottom point backward, at the surface speed
+    \(\omega\,r\). How fast the bottom slides over the table is the difference
+    between the two.
+  </figcaption>
+</figure>
+
+<p>
+  Chapter 3 found that the surface of a ball spinning at \(\omega\) radians per
+  second moves around its centre at the speed \(\omega\,r\). For topspin the top
+  goes forward, so the bottom goes backward (Figure 5.3). The bottom point is
+  carried forward with the whole ball and backward by the spin. Its velocity
+  over the table is called the <b>slip</b>, written \(u\). For a ball that
+  arrives flying towards \(+x\) at the forward speed \(v_x^{-}\), spinning at
+  the rate \(\omega\), it is \(u_{\text{top}}\) with topspin and
+  \(u_{\text{back}}\) with backspin:
+</p>
+<div class="eq" id="eq-5-10">
+  <div class="m">
+    \[ u_{\text{top}} = v_x^{-} - \omega\,r, \qquad u_{\text{back}} = v_x^{-} +
+    \omega\,r \]
+  </div>
+  <span class="no">(5.10)</span>
+</div>
+<p>Three things can happen, depending on the sign of \(u\):</p>
+<ul>
+  <li>
+    Slip forward (little topspin, none, or backspin). The bottom skids forward
+    over the table. Friction pushes it backward. The ball loses forward speed.
+  </li>
+  <li>
+    No slip. The bottom is at rest on the table for that instant, like the
+    bottom of a rolling wheel. There is nothing to rub, and friction does
+    nothing.
+  </li>
+  <li>
+    Slip backward (heavy topspin: the surface speed is larger than the forward
+    speed). The bottom scrapes backward. Friction pushes it
+    <em>forward</em>, and the ball leaves the table faster than it arrived. This
+    is the kick of a topspin shot.
+  </li>
+</ul>
+<p>
+  For 3000 rpm the surface speed is \(314 \times 0.02 = 6.3\) m/s. A ball with
+  that topspin kicks forward whenever it arrives at less than 6.3 m/s.
+</p>
+
+<p>
+  In general the spin is a vector \(\ww = (\omega_x, \omega_y, \omega_z)\), as
+  in chapter 3: its direction is the axis of rotation and its length the rate.
+  Each of its three parts moves the bottom point in its own way, and the slip
+  has a part along the table, \(u_x\), and a part across it, \(u_z\). Its size
+  is \(\lvert u \rvert = \sqrt{u_x^2 + u_z^2}\).
+</p>
+<div class="eq" id="eq-5-11">
+  <div class="m">
+    \[ u_x = v_x^{-} + \omega_z^{-}\,r, \qquad u_z = v_z^{-} - \omega_x^{-}\,r
+    \]
+  </div>
+  <span class="no">(5.11)</span>
+</div>
+<p>
+  The first is (5.10) again: chapter 3 found that topspin on a ball flying in
+  \(+x\) is \(\omega_z^{-} = -\omega\), which gives \(v_x^{-} - \omega\,r\). The signs come from the right-hand rule of chapter 3. Curl the fingers of the right hand about \(+z\): at the bottom of the ball they point along \(+x\), so a positive \(\omega_z\) carries the bottom point forward and adds to \(u_x\). Curl them about \(+x\): at the bottom they point along \(-z\), so a positive \(\omega_x\) carries it towards \(-z\) and subtracts from \(u_z\). And
+  \(\omega_y\), spin about the vertical axis, does not appear at all: the bottom
+  point lies on that axis, and a point on the axis of a rotation is not moved by
+  it.
+</p>
+
+<h3><span class="n">5.5</span>A push at the bottom does two things</h3>
+<p>
+  Friction pushes on the bottom of the ball, not on its centre. Push a ball on
+  its side and it does not only move away, it also starts to turn. So a friction
+  impulse has two effects (Figure 5.4), and we need both.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="20 0 600 190"
+      role="img"
+      aria-label="A friction push at the bottom of the ball slows it and turns it"
+    >
+      <line
+        x1="120"
+        y1="157"
+        x2="520"
+        y2="157"
+        class="s-table"
+        stroke-width="5"
+      />
+      <circle cx="320" cy="95" r="60" class="f-ball s-ink" />
+      <circle cx="320" cy="95" r="3.5" class="f-ink" />
+      <line
+        x1="316"
+        y1="148"
+        x2="240"
+        y2="148"
+        class="s-force"
+        stroke-width="2.8"
+        marker-end="url(#a-force)"
+      />
+      <text x="232" y="152" text-anchor="end" class="f-force">friction</text>
+      <line
+        x1="320"
+        y1="95"
+        x2="272"
+        y2="95"
+        class="s-ink dash"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="392" y="100">it slows the centre</text>
+      <path
+        d="M279 33.6 A74 74 0 0 1 361 33.6"
+        class="s-spin f-none dash"
+        stroke-width="2"
+        marker-end="url(#a-spin)"
+      />
+      <text x="320" y="16" text-anchor="middle" class="f-spin">
+        and it turns the ball
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 5.4.</b> A ball skidding forward, to the right. Friction pushes
+    its bottom backward. The dashed arrows are the two changes this causes: less
+    forward speed, and more topspin.
+  </figcaption>
+</figure>
+
+<p>
+  On the centre of the ball, this is (5.2) for the forward direction. A change
+  produced by the hit is written with a \(\Delta\): \(\Delta v_x = v_x^{+} -
+  v_x^{-}\). A sideways impulse \(J_x\) changes the forward velocity by
+</p>
+<div class="eq" id="eq-5-12">
+  <div class="m">\[ \Delta v_x = \frac{J_x}{m} \]</div>
+  <span class="no">(5.12)</span>
+</div>
+
+<p>
+  For the spin, rotation obeys a law with the same shape as Newton's, with each
+  piece replaced by its counterpart for turning. Instead of the impulse, what
+  counts is the impulse times its distance from the centre, because the same
+  push turns a ball more the further from the centre it is applied. Here that
+  distance is the radius \(r\). Instead of the mass, what resists is the
+  <b>moment of inertia</b> \(I\), which measures how hard the ball is to spin
+  up:
+</p>
+<div class="eq" id="eq-5-13">
+  <div class="m">\[ \Delta\omega_z = \frac{r\,J_x}{I} \]</div>
+  <span class="no">(5.13)</span>
+</div>
+<p>
+  The sign works out as Figure 5.4 shows. A backward friction push is a negative
+  \(J_x\), which makes \(\omega_z\) more negative, and negative \(\omega_z\) is
+  topspin. A ball that skids forward gains topspin.
+</p>
+
+<p>
+  It remains to find \(I\) for the ball. Mass far from the axis is harder to set
+  turning than mass close to it. Each element of mass \(\dd m\) counts with the
+  square of its distance \(\ell\) to the axis:
+</p>
+<div class="eq" id="eq-5-14">
+  <div class="m">\[ I = \int \ell^2\,\dd m \]</div>
+  <span class="no">(5.14)</span>
+</div>
+<p>
+  A table tennis ball is hollow, so all of its mass is in the shell. Put the
+  centre of the ball at the origin and call \((x, y, z)\) the place of an
+  element of the shell. Every one of them is at the distance \(r\) from the
+  centre, so \(x^2 + y^2 + z^2 = r^2\). Integrate that over the shell:
+</p>
+<div class="eq" id="eq-5-15">
+  <div class="m">
+    \[ \int x^2\,\dd m + \int y^2\,\dd m + \int z^2\,\dd m = \int r^2\,\dd m =
+    m\,r^2 \]
+  </div>
+  <span class="no">(5.15)</span>
+</div>
+<p>
+  A sphere is the same along the three directions, so the three integrals on the
+  left are equal, and each one is \(\tfrac13\,m\,r^2\). For rotation about the
+  \(z\) axis the squared distance to the axis is \(\ell^2 = x^2 + y^2\), so
+  (5.14) gives
+</p>
+<div class="eq" id="eq-5-16">
+  <div class="m">
+    \[ I = \int (x^2 + y^2)\,\dd m = \tfrac13\,m\,r^2 + \tfrac13\,m\,r^2 =
+    \tfrac23\,m\,r^2 \]
+  </div>
+  <span class="no">(5.16)</span>
+</div>
+
+<p>
+  The slip (5.11) depends on both \(v_x\) and \(\omega_z\), and friction changes
+  both. Add the two changes, using (5.12), (5.13) and (5.16):
+</p>
+<div class="eq" id="eq-5-17">
+  <div class="m">
+    \[ \begin{aligned} \Delta u_x &amp;= \Delta v_x + r\,\Delta\omega_z =
+    \frac{J_x}{m} + r\,\frac{r\,J_x}{I} \\[4pt] &amp;= \frac{J_x}{m} +
+    \frac{r^2}{\tfrac23\,m\,r^2}\,J_x \\[4pt] &amp;= \frac{J_x}{m} +
+    \frac{3\,J_x}{2\,m} = \frac{5}{2}\,\frac{J_x}{m} \end{aligned} \]
+  </div>
+  <span class="no">(5.17)</span>
+</div>
+<p>
+  The second line puts in \(I = \tfrac23\,m\,r^2\). Of the \(\tfrac52\), one
+  part comes from slowing the centre and one and a half from changing the spin.
+  For a hollow ball, friction acts more on the spin than on the speed.
+</p>
+<p>
+  The same sum for the direction across the table gives the same factor. There
+  the spin enters (5.11) with the opposite sign, and so does its change,
+  \(\Delta\omega_x = -r\,J_z/I\):
+</p>
+<div class="eq" id="eq-5-18">
+  <div class="m">
+    \[ \Delta u_z = \Delta v_z - r\,\Delta\omega_x = \frac{J_z}{m} + r\,\frac{r\,J_z}{I} = \frac{5}{2}\,\frac{J_z}{m} \]
+  </div>
+  <span class="no">(5.18)</span>
+</div>
+
+<h3><span class="n">5.6</span>How much friction there is</h3>
+<p>Two facts about friction decide the size of its impulse.</p>
+<p>
+  Friction never does more than stop the sliding. It opposes slip. Once the
+  bottom of the ball has stopped sliding there is nothing left to oppose, so it
+  cannot push the slip past zero into the other direction. Bringing it exactly to zero means that the change of each part cancels the
+  part itself. With (5.17) and (5.18):
+</p>
+<div class="eq" id="eq-5-19">
+  <div class="m">
+    \[ \begin{aligned} u_x + \frac{5}{2}\,\frac{J_x}{m} = 0 \quad&amp;\Longrightarrow\quad J_x = -\tfrac25\,m\,u_x \\[4pt] u_z + \frac{5}{2}\,\frac{J_z}{m} = 0 \quad&amp;\Longrightarrow\quad J_z = -\tfrac25\,m\,u_z \end{aligned} \]
+  </div>
+  <span class="no">(5.19)</span>
+</div>
+<p>
+  That impulse points against the slip, and its size, written
+  \(J_{\text{stop}}\), is \(\tfrac25\,m\) times the size of the slip:
+</p>
+<div class="eq" id="eq-5-20">
+  <div class="m">\[ J_{\text{stop}} = \tfrac25\,m\,\lvert u \rvert \]</div>
+  <span class="no">(5.20)</span>
+</div>
+<p>
+  Friction is also limited by how hard the surfaces are pressed together. This
+  is the ordinary law of friction: the friction force is at most a fixed
+  fraction of the force pressing the two surfaces together. That fraction is the
+  <b>friction coefficient</b> \(\mu\), which is 0.25 for a ball on the table.
+  Added up over the contact, the same holds for the impulses, and the pressing
+  impulse is the vertical one of (5.9). The largest friction impulse the table
+  can give, written \(J_{\max}\), is
+</p>
+<div class="eq" id="eq-5-21">
+  <div class="m">\[ J_{\max} = \mu\,J_y \]</div>
+  <span class="no">(5.21)</span>
+</div>
+<p>
+  The friction impulse actually delivered, \(J_f\), is whichever of the two is
+  smaller, and it points against the slip:
+</p>
+<div class="eq" id="eq-5-22">
+  <div class="m">
+    \[ J_f = \min\bigl(J_{\text{stop}},\; J_{\max}\bigr) =
+    \min\bigl(\tfrac25\,m\,\lvert u \rvert,\; \mu\,J_y\bigr) \]
+  </div>
+  <span class="no">(5.22)</span>
+</div>
+<p>These are two different kinds of bounce (Figure 5.5).</p>
+<ul>
+  <li>
+    Grip. The first is smaller. Friction is strong enough to stop the sliding,
+    and the ball leaves the table rolling, with no slip.
+  </li>
+  <li>
+    Slide. The second is smaller. The table gives all the friction it can and it
+    is not enough. The ball is still skidding when it leaves.
+  </li>
+</ul>
+<p>
+  The ball grips when the impulse that stops the slip is within what the table
+  can give. Put in (5.20) and (5.21), and from (5.9) \(J_y =
+  m\,(1+e)\,\lvert v_y^{-} \rvert\), because the ball arrives moving down:
+</p>
+<div class="eq" id="eq-5-23">
+  <div class="m">
+    \[ \begin{aligned} J_{\text{stop}} &amp;\le J_{\max} \\[4pt] \tfrac25\,m\,\lvert u \rvert &amp;\le \mu\,m\,(1+e)\,\lvert v_y^{-} \rvert \\[4pt] \lvert u \rvert &amp;\le \tfrac52\,\mu\,(1+e)\,\lvert v_y^{-} \rvert \\[4pt] &amp;= \tfrac52 \times 0.25 \times 1.90\,\lvert v_y^{-} \rvert = 1.19\,\lvert v_y^{-} \rvert \end{aligned} \]
+  </div>
+  <span class="no">(5.23)</span>
+</div>
+<p>
+  In words: the ball grips when it is sliding slowly compared with how hard it
+  hits the table. A ball coming down steeply grips. A fast, flat ball slides.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 520 250"
+      role="img"
+      aria-label="Friction impulse as a function of the slip"
+    >
+      <line
+        x1="80"
+        y1="200"
+        x2="480"
+        y2="200"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line
+        x1="80"
+        y1="200"
+        x2="80"
+        y2="34"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line x1="250" y1="200" x2="250" y2="90" class="s-mute dash" />
+      <line x1="80" y1="90" x2="250" y2="90" class="s-mute dash" />
+      <path
+        d="M80 200 L250 90 L462 90"
+        class="s-acc f-none"
+        stroke-width="2.6"
+      />
+      <text x="88" y="28">friction impulse</text>
+      <text x="72" y="94" text-anchor="end" class="f-mute">μ J_y</text>
+      <text x="250" y="222" text-anchor="middle" class="f-mute">
+        1.19 |v_y⁻|
+      </text>
+      <text x="486" y="222" text-anchor="end">slip |u|</text>
+      <text x="165" y="58" text-anchor="middle" font-weight="600">grip</text>
+      <text x="165" y="76" text-anchor="middle" class="f-mute">
+        leaves rolling
+      </text>
+      <text x="356" y="58" text-anchor="middle" font-weight="600">slide</text>
+      <text x="356" y="76" text-anchor="middle" class="f-mute">
+        leaves still skidding
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 5.5.</b> Equation (5.22). The friction impulse grows with the slip
+    until it reaches the most the table can give, and stays there.
+  </figcaption>
+</figure>
+
+<div class="box assume">
+  <span class="lbl">Assumption 6 · Simple friction</span>
+  <p>
+    The friction coefficient is \(\mu = 0.25\), an estimate. The slip keeps its
+    direction during the bounce, and the table does not store sideways energy
+    and give it back: the slip can be brought to zero but never reversed.
+  </p>
+</div>
+
+<h3><span class="n">5.7</span>The complete rule</h3>
+<p>The bounce is now determined. In the order the calculation is done:</p>
+<ol>
+  <li>The vertical impulse, from (5.9).</li>
+  <li>The slip of the bottom point, from (5.11).</li>
+  <li>The friction impulse, from (5.22), pointing against the slip.</li>
+  <li>The new velocity: each impulse divided by the mass, as in (5.2).</li>
+  <li>
+    The new spin: the friction impulse times the radius, divided by the moment
+    of inertia, as in (5.13).
+  </li>
+</ol>
+<p>
+  As a function it receives the velocity and the spin just before the bounce and
+  returns them just after. The numbers in square brackets select a direction: 0
+  is \(x\) along the table, 1 is \(y\) upward, 2 is \(z\) across.
+</p>
+<pre>
+from math import sqrt
+
+BALL_MASS = 0.0027  # m, in kg
+BALL_RADIUS = 0.02  # r, in m
+BALL_INERTIA = 2 / 3 * BALL_MASS * BALL_RADIUS**2  # I, equation (5.16)
+TABLE_RESTITUTION = 0.90  # e
+TABLE_FRICTION = 0.25  # mu
+
+
+def bounce_on_table(velocity, spin):
+    # vertical part, equation (5.9)
+    vertical_impulse = -BALL_MASS * (1 + TABLE_RESTITUTION) * velocity[1]
+
+    # slip of the bottom point over the table, equation (5.11)
+    slip_x = velocity[0] + spin[2] * BALL_RADIUS
+    slip_z = velocity[2] - spin[0] * BALL_RADIUS
+    slip_speed = sqrt(slip_x**2 + slip_z**2)
+
+    # friction, equations (5.20) to (5.22)
+    impulse_to_stop_slip = 2 / 5 * BALL_MASS * slip_speed
+    largest_friction_impulse = TABLE_FRICTION * vertical_impulse
+    friction_impulse = min(impulse_to_stop_slip, largest_friction_impulse)
+
+    # friction points against the slip
+    friction_x, friction_z = 0, 0
+    if slip_speed &gt; 0:
+        friction_x = -friction_impulse * slip_x / slip_speed
+        friction_z = -friction_impulse * slip_z / slip_speed
+
+    # an impulse changes the velocity of the centre, equation (5.2)
+    new_velocity = [
+        velocity[0] + friction_x / BALL_MASS,
+        velocity[1] + vertical_impulse / BALL_MASS,
+        velocity[2] + friction_z / BALL_MASS,
+    ]
+    # friction acts at the bottom of the ball, so it also changes the spin,
+    # equation (5.13)
+    new_spin = [
+        spin[0] - BALL_RADIUS * friction_z / BALL_INERTIA,
+        spin[1],
+        spin[2] + BALL_RADIUS * friction_x / BALL_INERTIA,
+    ]
+    return new_velocity, new_spin</pre>
+<p>
+  Two lines deserve a comment. The slip has two parts, so its size
+  <code>slip_speed</code> is the length of a vector, the square root of the sum
+  of the squares, as for the speed in chapter 2. And dividing
+  <code>slip_x</code> by <code>slip_speed</code> gives the direction of the slip
+  alone, without its size. The minus sign in front then points the friction
+  against it.
+</p>
+
+<div class="box example">
+  <span class="lbl">Worked example 5.1 · The same bounce with three spins</span>
+  <p>
+    A ball reaches the table moving 4 m/s forward and 2 m/s downward. Bounce it
+    three times: without spin, with 3000 rpm of topspin and with 3000 rpm of
+    backspin. The surface speed for 3000 rpm is \(314 \times 0.02 = 6.28\) m/s.
+  </p>
+  <p>
+    The vertical part is the same in the three cases: from (5.5) the ball leaves
+    upward at \(0.90 \times 2 = 1.8\) m/s. From (5.23) it grips if the slip is
+    below \(1.19 \times 2 = 2.38\) m/s.
+  </p>
+  <div class="tbl">
+    <table>
+      <caption>
+        <b>Table 5.1.</b>
+        One bounce, three spins. Arriving velocity: 4 m/s forward, 2 m/s
+        downward.
+      </caption>
+      <tr>
+        <th>Spin before</th>
+        <th>Slip, from (5.10)</th>
+        <th>Kind of bounce</th>
+        <th>Forward speed after</th>
+        <th>Spin after</th>
+      </tr>
+      <tr>
+        <td>none</td>
+        <td>4.00 m/s forward</td>
+        <td>slide</td>
+        <td>3.05 m/s</td>
+        <td>680 rpm of topspin</td>
+      </tr>
+      <tr>
+        <td>topspin 3000 rpm</td>
+        <td>2.28 m/s backward</td>
+        <td>grip</td>
+        <td>4.91 m/s</td>
+        <td>2346 rpm of topspin</td>
+      </tr>
+      <tr>
+        <td>backspin 3000 rpm</td>
+        <td>10.28 m/s forward</td>
+        <td>slide</td>
+        <td>3.05 m/s</td>
+        <td>2320 rpm of backspin</td>
+      </tr>
+    </table>
+  </div>
+  <p>
+    Follow the topspin row by hand. The slip is \(4 - 6.28 = -2.28\) m/s: the
+    bottom of the ball scrapes backward. Its size is below 2.38, so the ball
+    grips, and by (5.20) friction delivers exactly what stops the slip. From
+    (5.17) with the slip going from \(-2.28\) to zero, \(J_x/m = \tfrac25 \times
+    2.28 = 0.91\) m/s, forward. The ball leaves at \(4 + 0.91 = 4.91\) m/s: it
+    has gained speed from the table. That push also took spin away, by (5.13).
+  </p>
+  <p>
+    The column “Forward speed after” of Table 5.1 shows something that is easy
+    to miss. The ball without spin and the ball with backspin leave at the same
+    speed, 3.05 m/s. Both slide, and a sliding ball receives the largest
+    friction the table can give, which by (5.21) depends only on how hard the
+    ball hits. How fast it was sliding makes no difference. What does differ is
+    the spin they keep, in the column “Spin after”.
+  </p>
+</div>
+
+<div class="box result">
+  <span class="lbl">Where chapter 5 leaves us</span>
+  <p>
+    A bounce is not followed in time. It is a rule that turns the velocity and
+    spin before into the velocity and spin after. Vertically, the ball keeps a
+    fraction \(e = 0.90\) of its speed (5.5). Sideways, friction acts on the
+    bottom point of the ball, against its slip (5.11), with the smaller of two
+    amounts: what stops the slip, or the most the table can give (5.22). Because
+    it acts at the bottom, it changes the spin as well as the speed (5.13).
+  </p>
+</div>

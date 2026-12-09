@@ -1,0 +1,837 @@
+<style>
+  .tbl caption {
+    caption-side: top;
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    color: var(--muted);
+    padding-bottom: 0.4rem;
+  }
+  .tbl caption b {
+    color: var(--fg);
+    font-weight: 600;
+  }
+</style>
+
+<h2 id="s6"><span class="n">6</span>The hit of the paddle</h2>
+
+<h3><span class="n">6.1</span>What changes</h3>
+<p>
+  Chapter 5 modelled the bounce on the table as a hit of zero duration, a Dirac
+  delta, described completely by its impulse \(\mathbf{J}\). The impulse had two
+  parts. One was perpendicular to the table and came from restitution: the ball
+  keeps a fraction \(e\) of the speed with which it approached. The other lay
+  along the table and came from friction acting on the point of the ball that
+  touches the surface.
+</p>
+<p>
+  The hit of a paddle is the same event, with two differences. The paddle can
+  face any direction, while the table always faces up. And the paddle moves,
+  while the table is at rest. This chapter removes those two restrictions one at
+  a time. Nothing else in the rule changes.
+</p>
+
+<h3><span class="n">6.2</span>A surface facing any direction</h3>
+<p>
+  For the table, "perpendicular to the surface" meant vertical, and the vertical
+  part of a velocity was simply its \(y\) entry. For a tilted surface that no
+  longer works, so we need a way to say which way a surface faces.
+</p>
+<p>
+  A flat surface is described by its <b>normal</b>: a vector of length 1
+  perpendicular to the surface, pointing out of it towards the ball. It is
+  written \(\nn\). For the table, \(\nn = (0, 1, 0)\). For a paddle held
+  vertically and facing along the table, \(\nn = (1, 0, 0)\).
+</p>
+<p>
+  What we need from the normal is to split any vector into the part that goes
+  into the surface and the part that slides along it. The operation that
+  measures how much of one vector lies along another is the
+  <b>dot product</b>:
+</p>
+<div class="eq" id="eq-6-1">
+  <div class="m">
+    \[ \mathbf{a}\cdot\mathbf{b} = a_x b_x + a_y b_y + a_z b_z \]
+  </div>
+  <span class="no">(6.1)</span>
+</div>
+<p>
+  For the table it returns what chapter 5 used: with \(\nn = (0,1,0)\),
+  \(\vv\cdot\nn = v_y\). To see what it returns for a tilted normal, work in the
+  plane. Let \(\nn\) make an angle \(\alpha\) with the \(x\) axis, so \(\nn =
+  (\cos\alpha, \sin\alpha)\), and let \(\mathbf{a}\) have length
+  \(\lvert\mathbf{a}\rvert\) and make an angle \(\beta\), so \(\mathbf{a} =
+  \lvert\mathbf{a}\rvert\,(\cos\beta, \sin\beta)\). Then (6.1) gives
+</p>
+<div class="eq" id="eq-6-2">
+  <div class="m">
+    \[ \mathbf{a}\cdot\nn = \lvert\mathbf{a}\rvert\,(\cos\beta\cos\alpha +
+    \sin\beta\sin\alpha) = \lvert\mathbf{a}\rvert\,\cos(\beta - \alpha) \]
+  </div>
+  <span class="no">(6.2)</span>
+</div>
+<p>
+  The last step is the formula for the cosine of a difference. \(\beta -
+  \alpha\) is the angle between the two vectors, and the length of
+  \(\mathbf{a}\) times the cosine of that angle is the length of the shadow that
+  \(\mathbf{a}\) casts on the line of \(\nn\). So \(\mathbf{a}\cdot\nn\) is the
+  amount of \(\mathbf{a}\) that goes along \(\nn\), with a sign: positive if it
+  goes the same way as \(\nn\), negative if it goes against it.
+</p>
+<p>
+  Apply it to the velocity of the ball (Figure 6.1). The part along the normal
+  is a number, \(v_n\). Multiplying the normal by that number gives it back as a
+  vector, and subtracting that from \(\vv\) leaves the part that lies along the
+  surface, \(\vv_t\), with a \(t\) for tangent:
+</p>
+<div class="eq" id="eq-6-3">
+  <div class="m">\[ v_n = \vv\cdot\nn, \qquad \vv_t = \vv - v_n\,\nn \]</div>
+  <span class="no">(6.3)</span>
+</div>
+<p>
+  \(\nn\) points away from the surface, so a ball that is approaching has \(v_n
+  \lt 0\). As in chapter 5, the values with which the ball arrives carry the
+  mark \(-\) and the values with which it leaves the mark \(+\): \(\vv^{-}\),
+  \(\ww^{-}\), \(v_n^{-} = \vv^{-}\cdot\nn\), and \(\vv^{+}\), \(\ww^{+}\),
+  \(v_n^{+}\).
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="-105 0 600 250"
+      role="img"
+      aria-label="A velocity split into its part along the normal of a tilted surface and its part along the surface"
+    >
+      <line
+        x1="240"
+        y1="210"
+        x2="330"
+        y2="90"
+        class="s-table"
+        stroke-width="6"
+      />
+      <text x="338" y="86" class="f-mute">surface</text>
+      <circle cx="253" cy="126" r="40" class="f-ball s-ink" />
+      <circle cx="253" cy="126" r="3.5" class="f-ink" />
+      <line
+        x1="113"
+        y1="106"
+        x2="212.2"
+        y2="180.4"
+        class="s-mute dash"
+        stroke-width="1.6"
+      />
+      <line
+        x1="212.2"
+        y1="180.4"
+        x2="253"
+        y2="126"
+        class="s-mute dash"
+        stroke-width="1.6"
+      />
+      <line
+        x1="113"
+        y1="106"
+        x2="246"
+        y2="125"
+        class="s-ink"
+        stroke-width="2.4"
+        marker-end="url(#a-ink)"
+      />
+      <text x="170" y="100" class="it">v</text>
+      <text x="150" y="168" text-anchor="end" class="f-mute">
+        part along the normal
+      </text>
+      <text x="236" y="204" text-anchor="end" class="f-mute">
+        part along the surface
+      </text>
+      <line
+        x1="300"
+        y1="130"
+        x2="356"
+        y2="172"
+        class="s-acc"
+        stroke-width="2.4"
+        marker-start="url(#a-acc)"
+      />
+      <text x="364" y="184" class="it f-acc">n</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 6.1.</b> A ball arriving at a tilted surface. The dashed lines
+    split its velocity \(\vv\) by equation (6.3) into a part along the normal
+    and a part along the surface. The blue arrow is the normal \(\nn\): it
+    starts on the surface and points towards the ball.
+  </figcaption>
+</figure>
+
+<h3>
+  <span class="n">6.3</span>The rule of chapter 5, written with the normal
+</h3>
+<p>
+  Every step of the bounce on the table used "vertical" and "horizontal".
+  Replace them with "along the normal" and "along the surface", and the rule
+  holds for a surface facing any way. For now the surface is at rest.
+</p>
+<p>
+  The impulse along the normal comes from restitution, exactly as before. The
+  ball leaves with the fraction \(e\) of its approach speed, so its normal
+  velocity goes from \(v_n^{-}\) to \(-e\,v_n^{-}\), a change of
+  \(-(1+e)\,v_n^{-}\). An impulse is mass times change of velocity:
+</p>
+<div class="eq" id="eq-6-4">
+  <div class="m">\[ J_n = -m\,(1+e)\,v_n^{-} \]</div>
+  <span class="no">(6.4)</span>
+</div>
+<p>
+  The impulse along the surface comes from friction, which acts on the point of
+  the ball that touches the surface. That point is one radius away from the
+  centre, on the side of the surface, so its position relative to the centre is
+  \(-r\,\nn\). Its velocity is the velocity of the centre plus what the spin
+  adds. Chapter 3 introduced the operation that gives the velocity of a point
+  carried around by a spin, the cross product:
+</p>
+<div class="eq" id="eq-6-5">
+  <div class="m">
+    \[ \mathbf{a}\times\mathbf{b} = \bigl(a_y b_z - a_z b_y,\;\; a_z b_x - a_x
+    b_z,\;\; a_x b_y - a_y b_x\bigr) \]
+  </div>
+  <span class="no">(6.5)</span>
+</div>
+<p>
+  A point at position \(\boldsymbol{\ell}\) from the centre of a ball spinning
+  with \(\ww\) is carried at the velocity \(\ww\times\boldsymbol{\ell}\). With
+  \(\boldsymbol{\ell} = -r\,\nn\), the velocity of the contact point, written
+  \(\vv_c\), is
+</p>
+<div class="eq" id="eq-6-6">
+  <div class="m">\[ \vv_c = \vv^{-} + \ww^{-}\times(-r\,\nn) \]</div>
+  <span class="no">(6.6)</span>
+</div>
+<p>
+  Check it against the table, where \(\nn = (0,1,0)\) and so \(-r\,\nn =
+  (0,-r,0)\). Putting that into (6.5),
+</p>
+<div class="eq" id="eq-6-7">
+  <div class="m">
+    \[ \ww^{-}\times(0,\,-r,\,0) = (\omega_z^{-}\,r,\;\; 0,\;\;
+    -\omega_x^{-}\,r) \]
+  </div>
+  <span class="no">(6.7)</span>
+</div>
+<p>
+  which added to \(\vv^{-}\) gives \(v_x^{-} + \omega_z^{-}\,r\) along the table
+  and \(v_z^{-} - \omega_x^{-}\,r\) across it. Those are the two parts of the
+  slip that chapter 5 found for the table.
+</p>
+<p>
+  The slip \(\mathbf{u}\) is the part of \(\vv_c\) that lies along the surface.
+  It is obtained from \(\vv_c\) the way (6.3) obtained \(\vv_t\) from \(\vv\):
+</p>
+<div class="eq" id="eq-6-8">
+  <div class="m">\[ \mathbf{u} = \vv_c - (\vv_c\cdot\nn)\,\nn \]</div>
+  <span class="no">(6.8)</span>
+</div>
+<p>
+  The contact velocity and the slip are different things whenever the ball is
+  also moving into the surface. Take a ball without spin that reaches the table
+  with \(\vv^{-} = (4, -2, 0)\). Without spin the contact point moves like the
+  centre, and (6.8) with \(\nn = (0, 1, 0)\) removes the part along the normal:
+</p>
+<div class="eq" id="eq-6-9">
+  <div class="m">
+    \[ \vv_c = (4,\,-2,\,0), \qquad \mathbf{u} = (4,\,-2,\,0) - (-2)\,(0,\,1,\,0) = (4,\,0,\,0) \]
+  </div>
+  <span class="no">(6.9)</span>
+</div>
+<p>
+  The 4 m/s along the table is what friction acts on. The 2 m/s into the table
+  is the approach, and it belongs to the normal impulse (6.4).
+</p>
+<p>
+  Friction then does what it did on the table. It pushes against the slip with
+  the smaller of two amounts: the impulse that stops the slip,
+  \(\tfrac25\,m\,\lvert\mathbf{u}\rvert\), or the most the surface can give,
+  \(\mu\,J_n\). The \(\tfrac25\) came from the ball being a hollow shell, which
+  does not depend on how the surface is tilted. Dividing \(\mathbf{u}\) by its
+  length gives its direction alone, and the minus sign points the impulse
+  against it:
+</p>
+<div class="eq" id="eq-6-10">
+  <div class="m">
+    \[ \mathbf{J}_t = -\min\!\Bigl(\tfrac25\,m\,\lvert\mathbf{u}\rvert,\;\;
+    \mu\,J_n\Bigr)\,\frac{\mathbf{u}}{\lvert\mathbf{u}\rvert} \]
+  </div>
+  <span class="no">(6.10)</span>
+</div>
+<p>
+  The complete impulse is the normal part, directed along \(\nn\), plus the
+  friction part. It changes the velocity of the centre:
+</p>
+<div class="eq" id="eq-6-11">
+  <div class="m">
+    \[ \vv^{+} = \vv^{-} + \frac{J_n\,\nn + \mathbf{J}_t}{m} \]
+  </div>
+  <span class="no">(6.11)</span>
+</div>
+<p>
+  And friction, acting at the contact point and not at the centre, turns the
+  ball. An impulse applied at the position \(\boldsymbol{\ell}\) changes the
+  spin by \(\boldsymbol{\ell}\times\mathbf{J}\) divided by the moment of inertia
+  \(I = \tfrac23\,m\,r^2\). The normal part of the impulse points straight at
+  the centre and turns nothing, so only friction appears:
+</p>
+<div class="eq" id="eq-6-12">
+  <div class="m">
+    \[ \ww^{+} = \ww^{-} + \frac{(-r\,\nn)\times\mathbf{J}_t}{I} \]
+  </div>
+  <span class="no">(6.12)</span>
+</div>
+<p>
+  Equations (6.4) to (6.12) are the bounce on a surface at rest facing any
+  direction. With \(\nn = (0,1,0)\) they are the rule of chapter 5.
+</p>
+
+<h3><span class="n">6.4</span>A surface that moves</h3>
+<p>
+  Now let the surface move with velocity \(\VV\): the swing of the paddle.
+  Imagine riding on the paddle (Figure 6.2). From there the paddle is at rest,
+  and the ball arrives with the velocity it has relative to the paddle:
+</p>
+<div class="eq" id="eq-6-13">
+  <div class="m">\[ \vv_{\text{rel}} = \vv^{-} - \VV \]</div>
+  <span class="no">(6.13)</span>
+</div>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="35 0 640 215"
+      role="img"
+      aria-label="The same hit seen from the room and seen riding on the paddle"
+    >
+      <text x="190" y="24" text-anchor="middle" font-weight="600">
+        seen from the room
+      </text>
+      <line
+        x1="120"
+        y1="56"
+        x2="120"
+        y2="164"
+        class="s-force"
+        stroke-width="7"
+      />
+      <line
+        x1="124"
+        y1="186"
+        x2="186"
+        y2="186"
+        class="s-force"
+        stroke-width="2.4"
+        marker-end="url(#a-force)"
+      />
+      <text x="194" y="191" class="f-force">paddle moves at V</text>
+      <circle cx="268" cy="110" r="16" class="f-ball s-ink" />
+      <line
+        x1="250"
+        y1="110"
+        x2="170"
+        y2="110"
+        class="s-ink"
+        stroke-width="2.4"
+        marker-end="url(#a-ink)"
+      />
+      <text x="210" y="100" text-anchor="middle" class="it">v</text>
+      <text x="520" y="24" text-anchor="middle" font-weight="600">
+        seen riding on the paddle
+      </text>
+      <line
+        x1="450"
+        y1="56"
+        x2="450"
+        y2="164"
+        class="s-force"
+        stroke-width="7"
+      />
+      <text x="458" y="191" class="f-force">paddle at rest</text>
+      <circle cx="606" cy="110" r="16" class="f-ball s-ink" />
+      <line
+        x1="588"
+        y1="110"
+        x2="462"
+        y2="110"
+        class="s-ink"
+        stroke-width="2.4"
+        marker-end="url(#a-ink)"
+      />
+      <text x="525" y="100" text-anchor="middle">
+        <tspan class="it">v − V</tspan>
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 6.2.</b> A paddle swinging towards an arriving ball. Riding on the
+    paddle, the paddle is at rest and the ball arrives faster, at \(\vv - \VV\).
+  </figcaption>
+</figure>
+
+<p>
+  For that rider the hit is a bounce on a surface at rest, which section 6.3
+  already solved. So the impulse is computed with (6.4) to (6.10), using
+  \(\vv_{\text{rel}}\) wherever \(\vv^{-}\) appears.
+</p>
+<p>
+  That impulse is also the right one for someone standing in the room, and the
+  reason is in Newton's law. The two observers disagree about every velocity by
+  the same constant, \(\VV\). They therefore agree about every <em>change</em> of velocity, because the constant cancels in a difference:
+</p>
+<div class="eq" id="eq-6-14">
+  <div class="m">
+    \[ (\vv^{+} - \VV) - (\vv^{-} - \VV) = \vv^{+} - \vv^{-} \]
+  </div>
+  <span class="no">(6.14)</span>
+</div>
+<p>
+  An impulse is mass times a change of velocity, so they agree about the impulse.
+  It can be computed riding on the paddle and then applied, with (6.11) and
+  (6.12), to the velocity the ball has in the room. The spin is the same for
+  both observers.
+</p>
+
+<div class="box assume">
+  <span class="lbl">Assumption 7 · The paddle</span>
+  <p>
+    The paddle is flat, does not rotate during the hit, and is not slowed by the
+    ball. The last one holds because the paddle and the hand behind it are far
+    heavier than a ball of 2.7 g. Its rubber is described by the same two
+    numbers as the table, with different values: \(e = 0.85\) and \(\mu =
+    0.80\), both estimates.
+  </p>
+</div>
+
+<h3><span class="n">6.5</span>What the swing does to the ball</h3>
+<p>
+  Split the swing \(\VV\) the way (6.3) split the velocity of the ball: a part
+  along the normal, \(V_n = \VV\cdot\nn\), which is the paddle moving into the
+  ball, and a part along the face, which is the paddle brushing across it. Each
+  does one thing.
+</p>
+<p>
+  For the part along the normal, restitution holds for the rider on the paddle:
+  the relative velocity along the normal is reversed and multiplied by \(e\).
+</p>
+<div class="eq" id="eq-6-15">
+  <div class="m">
+    \[ (\vv^{+} - \VV)\cdot\nn = -e\,(\vv^{-} - \VV)\cdot\nn \]
+  </div>
+  <span class="no">(6.15)</span>
+</div>
+<p>
+  Write each dot product as its normal part, \(v_n^{+} - V_n = -e\,(v_n^{-} -
+  V_n)\), and solve for \(v_n^{+}\):
+</p>
+<div class="eq" id="eq-6-16">
+  <div class="m">\[ v_n^{+} = -e\,v_n^{-} + (1+e)\,V_n \]</div>
+  <span class="no">(6.16)</span>
+</div>
+<p>
+  The first term is the bounce of chapter 5. The second is new: the ball
+  receives \(1 + e = 1.85\) times the speed with which the paddle moves into it.
+  A ball at rest hit squarely by a paddle moving at 5 m/s leaves at \(1.85
+  \times 5 = 9.25\) m/s. This is where the pace of a shot comes from.
+</p>
+<p>
+  The part of the swing along the face does not appear in (6.16). It enters only
+  through the slip. Seen from the paddle, a paddle brushing upward is a ball
+  sliding downward across the face, and friction answers that slip. Whether the rubber grips is decided as it was for the table: the impulse that stops the slip has to be within what the surface can give. Take the two amounts of (6.10), with the normal impulse (6.4) written for the ball as seen from the paddle, whose approach along the normal is \(v_n^{-} - V_n\):
+</p>
+<div class="eq" id="eq-6-17">
+  <div class="m">
+    \[ \begin{aligned} \tfrac25\,m\,\lvert\mathbf{u}\rvert &amp;\le \mu\,m\,(1+e)\,\lvert v_n^{-} - V_n \rvert \\[4pt] \lvert\mathbf{u}\rvert &amp;\le \tfrac52\,\mu\,(1+e)\,\lvert v_n^{-} - V_n \rvert \\[4pt] &amp;= \tfrac52 \times 0.80 \times 1.85\,\lvert v_n^{-} - V_n \rvert = 3.7\,\lvert v_n^{-} - V_n \rvert \end{aligned} \]
+  </div>
+  <span class="no">(6.17)</span>
+</div>
+<p>
+  The rubber grips unless the ball slides across the face more than 3.7 times
+  faster than it closes on it, which only a very thin brush does. When it grips,
+  friction delivers the full impulse that stops the slip, \(\mathbf{J}_t =
+  -\tfrac25\,m\,\mathbf{u}\). Put that into (6.11). The part of the change of velocity that lies along the
+  surface is
+</p>
+<div class="eq" id="eq-6-18">
+  <div class="m">
+    \[ \Delta\vv_t = \frac{\mathbf{J}_t}{m} = -\tfrac25\,\mathbf{u} \]
+  </div>
+  <span class="no">(6.18)</span>
+</div>
+<p>and into (6.12), with \(I = \tfrac23\,m\,r^2\):</p>
+<div class="eq" id="eq-6-19">
+  <div class="m">
+    \[ \Delta\ww =
+    \frac{(-r\,\nn)\times\bigl(-\tfrac25\,m\,\mathbf{u}\bigr)}{\tfrac23\,m\,r^2}
+    = \frac{3}{5\,r}\;\nn\times\mathbf{u} \]
+  </div>
+  <span class="no">(6.19)</span>
+</div>
+<p>
+  The slip is shared out in fixed proportions: two fifths of it become velocity
+  of the ball and three fifths become speed of its surface, which is spin. This
+  is where the spin of a shot comes from.
+</p>
+
+<h3><span class="n">6.6</span>The rule as a function</h3>
+<p>
+  The function receives the velocity and spin of the ball just before the hit,
+  the normal of the surface, the velocity of the surface, and the two numbers
+  that describe the pair of materials. It returns the velocity and spin just
+  after. Each block is one of the equations above, in order: (6.13), (6.4),
+  (6.6), (6.8), (6.10), (6.11) and (6.12).
+</p>
+<pre>
+from math import sqrt
+
+BALL_MASS = 0.0027  # m, in kg
+BALL_RADIUS = 0.02  # r, in m
+BALL_INERTIA = 2 / 3 * BALL_MASS * BALL_RADIUS**2  # I, equation (5.16)
+
+TABLE_RESTITUTION = 0.90  # e, ball on table
+TABLE_FRICTION = 0.25  # mu, ball on table
+PADDLE_RESTITUTION = 0.85  # e, ball on rubber
+PADDLE_FRICTION = 0.80  # mu, ball on rubber
+
+
+def add(first, second):
+    return [first[axis] + second[axis] for axis in range(3)]
+
+
+def subtract(first, second):
+    return [first[axis] - second[axis] for axis in range(3)]
+
+
+def scale(vector, factor):
+    return [vector[axis] * factor for axis in range(3)]
+
+
+def dot(first, second):
+    return first[0] * second[0] + first[1] * second[1] + first[2] * second[2]
+
+
+def cross(first, second):
+    return [
+        first[1] * second[2] - first[2] * second[1],
+        first[2] * second[0] - first[0] * second[2],
+        first[0] * second[1] - first[1] * second[0],
+    ]
+
+
+def length(vector):
+    return sqrt(dot(vector, vector))
+
+
+def hit(velocity, spin, normal, surface_velocity, restitution, friction):
+    # the ball as seen by someone riding on the surface
+    relative_velocity = subtract(velocity, surface_velocity)
+
+    # the part of the push perpendicular to the surface
+    approach_speed = dot(relative_velocity, normal)
+    normal_impulse = -BALL_MASS * (1 + restitution) * approach_speed
+
+    # velocity of the point of the ball that touches the surface
+    centre_to_contact = scale(normal, -BALL_RADIUS)
+    carried_by_spin = cross(spin, centre_to_contact)
+    contact_velocity = add(relative_velocity, carried_by_spin)
+
+    # slip: that velocity without its part along the normal
+    along_normal = scale(normal, dot(contact_velocity, normal))
+    slip = subtract(contact_velocity, along_normal)
+    slip_speed = length(slip)
+
+    # friction: enough to stop the slip, never more than the surface gives
+    impulse_to_stop_slip = 2 / 5 * BALL_MASS * slip_speed
+    largest_friction_impulse = friction * normal_impulse
+    friction_size = min(impulse_to_stop_slip, largest_friction_impulse)
+
+    # friction points against the slip
+    friction_impulse = [0, 0, 0]
+    if slip_speed &gt; 0:
+        friction_impulse = scale(slip, -friction_size / slip_speed)
+
+    # the whole push changes the velocity of the centre
+    impulse = add(scale(normal, normal_impulse), friction_impulse)
+    new_velocity = add(velocity, scale(impulse, 1 / BALL_MASS))
+
+    # only friction, acting at the contact point, changes the spin
+    turning = cross(centre_to_contact, friction_impulse)
+    new_spin = add(spin, scale(turning, 1 / BALL_INERTIA))
+
+    return new_velocity, new_spin</pre>
+<p>
+  The table is the special case of a surface that faces up and does not move.
+  Calling <code>hit</code> with the normal \((0,1,0)\), a surface velocity of
+  zero and the two numbers of the table returns what the bounce function of
+  chapter 5 returns for the three bounces of its worked example. The largest
+  difference between the two is \(3 \times 10^{-14}\), the rounding of the
+  arithmetic.
+</p>
+
+<div class="box example">
+  <span class="lbl">Worked example 6.1 · Three strokes on the same ball</span>
+  <p>
+    A ball without spin arrives at 5 m/s, moving in \(-x\), so \(\vv^{-} = (-5,
+    0, 0)\). The paddle is held vertically, facing the ball: \(\nn = (1, 0,
+    0)\). Hit it with three different swings.
+  </p>
+  <div class="tbl">
+    <table>
+      <caption>
+        <b>Table 6.1.</b>
+        A ball without spin arriving at 5 m/s on a vertical paddle.
+      </caption>
+      <tr>
+        <th>Swing of the paddle</th>
+        <th>Speed back</th>
+        <th>Speed upward</th>
+        <th>Spin after</th>
+      </tr>
+      <tr>
+        <td>none, held still</td>
+        <td>4.25 m/s</td>
+        <td>0</td>
+        <td>none</td>
+      </tr>
+      <tr>
+        <td>4 m/s straight into the ball</td>
+        <td>11.65 m/s</td>
+        <td>0</td>
+        <td>none</td>
+      </tr>
+      <tr>
+        <td>3 m/s into the ball and 4 m/s upward</td>
+        <td>9.80 m/s</td>
+        <td>1.60 m/s</td>
+        <td>1146 rpm of topspin</td>
+      </tr>
+    </table>
+  </div>
+  <p>
+    The first two rows are (6.16). Held still, the paddle returns \(0.85 \times
+    5 = 4.25\) m/s. Swung into the ball at 4 m/s it adds \(1.85 \times 4 = 7.4\)
+    m/s to that. Neither gives any spin, because nothing slides across the face.
+  </p>
+  <p>
+    The third row, step by step. The ball seen from the paddle, from (6.13):
+  </p>
+  <div class="eq" id="eq-6-20">
+    <div class="m">
+      \[ \vv_{\text{rel}} = (-5,\,0,\,0) - (3,\,4,\,0) = (-8,\,-4,\,0) \]
+    </div>
+    <span class="no">(6.20)</span>
+  </div>
+  <p>
+    Its part along the normal is \(-8\), so from (6.4) the normal impulse per
+    unit of mass is
+  </p>
+  <div class="eq" id="eq-6-21">
+    <div class="m">\[ \frac{J_n}{m} = 1.85 \times 8 = 14.8\ \text{m/s} \]</div>
+    <span class="no">(6.21)</span>
+  </div>
+  <p>
+    The ball has no spin, so the contact point moves like the centre, and
+    removing the part along the normal leaves the slip:
+  </p>
+  <div class="eq" id="eq-6-22">
+    <div class="m">\[ \mathbf{u} = (0,\,-4,\,0) \]</div>
+    <span class="no">(6.22)</span>
+  </div>
+  <p>
+    The ball slides down the face at 4 m/s. Stopping that needs \(\tfrac25
+    \times 4 = 1.6\) m/s of impulse per unit of mass, and the rubber can give up
+    to \(0.80 \times 14.8 = 11.8\), so it grips. From (6.18) friction adds \((0,
+    1.6, 0)\) to the velocity:
+  </p>
+  <div class="eq" id="eq-6-23">
+    <div class="m">
+      \[ \vv^{+} = (-5,\,0,\,0) + (14.8,\,0,\,0) + (0,\,1.6,\,0) =
+      (9.8,\;1.6,\;0) \]
+    </div>
+    <span class="no">(6.23)</span>
+  </div>
+  <p>And from (6.19), with \(3/(5r) = 30\ \text{m}^{-1}\):</p>
+  <div class="eq" id="eq-6-24">
+    <div class="m">
+      \[ \ww^{+} = 30 \times \bigl[(1,\,0,\,0)\times(0,\,-4,\,0)\bigr] = 30
+      \times (0,\,0,\,-4) = (0,\;0,\;-120)\ \text{rad/s} \]
+    </div>
+    <span class="no">(6.24)</span>
+  </div>
+  <p>
+    The ball now flies in \(+x\) with \(\omega_z^{+}\) negative. In the
+    convention of chapter 3 that is topspin, at \(120 \times 60 / 2\pi = 1146\)
+    rpm. The upward brush of 4 m/s became 1.6 m/s of upward velocity and \(120
+    \times 0.02 = 2.4\) m/s of surface speed: the two fifths and the three
+    fifths.
+  </p>
+</div>
+
+<div class="box example">
+  <span class="lbl">Worked example 6.2 · Returning a topspin ball</span>
+  <p>
+    Now the arriving ball has 3000 rpm of topspin. It flies in \(-x\), and for a
+    ball flying that way topspin is \(\omega_z\) positive, the opposite sign
+    from a ball flying in \(+x\): \(\vv^{-} = (-5, 0, 0)\) and \(\ww^{-} = (0,
+    0, 314)\) rad/s.
+  </p>
+  <div class="tbl">
+    <table>
+      <caption>
+        <b>Table 6.2.</b>
+        A ball with 3000 rpm of topspin arriving at 5 m/s.
+      </caption>
+      <tr>
+        <th>Paddle</th>
+        <th>Speed back</th>
+        <th>Speed upward</th>
+        <th>Leaves at</th>
+        <th>Spin after</th>
+      </tr>
+      <tr>
+        <td>vertical, held still</td>
+        <td>4.25 m/s</td>
+        <td>2.51 m/s</td>
+        <td>31° above horizontal</td>
+        <td>1200 rpm of backspin</td>
+      </tr>
+      <tr>
+        <td>closed, swung 5 m/s forward and 5 m/s upward</td>
+        <td>6.31 m/s</td>
+        <td>−0.34 m/s</td>
+        <td>3° below horizontal</td>
+        <td>1665 rpm of topspin</td>
+      </tr>
+    </table>
+  </div>
+  <p>
+    The first row is what a topspin ball does to a paddle that only blocks it.
+    The spin carries the front of the ball, the point that touches the paddle,
+    downward at \(314 \times 0.02 = 6.28\) m/s. So the ball slips down the face,
+    friction pushes it up, and by (6.18) it gains \(\tfrac25 \times 6.28 =
+    2.51\) m/s upward. It leaves climbing at 31°. And it keeps turning the same
+    way while flying back the other way, which makes its spin backspin.
+  </p>
+  <p>
+    The second row is the stroke that answers topspin with topspin. The paddle
+    is <em>closed</em>: tilted forward so that it faces partly down, \(\nn =
+    (0.8, -0.6, 0)\). That turns the normal push downward and cancels the climb.
+    And it is swung upward as well as forward, fast enough that the face moves
+    up past the ball quicker than the spin carries the ball's front down. The
+    slip changes direction, and friction now reverses the spin (Figure 6.3).
+  </p>
+</div>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="80 0 640 215"
+      role="img"
+      aria-label="A topspin ball returned by a vertical paddle at rest and by a closed paddle brushing upward"
+    >
+      <text x="230" y="24" text-anchor="middle" font-weight="600">
+        vertical paddle, held still
+      </text>
+      <line
+        x1="150"
+        y1="50"
+        x2="150"
+        y2="170"
+        class="s-force"
+        stroke-width="7"
+      />
+      <line
+        x1="320"
+        y1="150"
+        x2="166"
+        y2="150"
+        class="s-mute dash"
+        stroke-width="2"
+        marker-end="url(#a-mute)"
+      />
+      <text x="262" y="168" text-anchor="middle" class="f-mute">arrives</text>
+      <line
+        x1="158"
+        y1="112"
+        x2="268"
+        y2="47"
+        class="s-ink"
+        stroke-width="2.6"
+        marker-end="url(#a-ink)"
+      />
+      <text x="276" y="50">leaves</text>
+      <text x="230" y="200" text-anchor="middle" class="f-mute">
+        climbs at 31°, with backspin
+      </text>
+      <text x="560" y="24" text-anchor="middle" font-weight="600">
+        closed paddle, brushing upward
+      </text>
+      <line
+        x1="464"
+        y1="158"
+        x2="536"
+        y2="62"
+        class="s-force"
+        stroke-width="7"
+      />
+      <line
+        x1="420"
+        y1="168"
+        x2="460"
+        y2="128"
+        class="s-force"
+        stroke-width="2.4"
+        marker-end="url(#a-force)"
+      />
+      <text x="414" y="184" text-anchor="middle" class="f-force">swing</text>
+      <line
+        x1="660"
+        y1="96"
+        x2="528"
+        y2="96"
+        class="s-mute dash"
+        stroke-width="2"
+        marker-end="url(#a-mute)"
+      />
+      <text x="610" y="88" text-anchor="middle" class="f-mute">arrives</text>
+      <line
+        x1="514"
+        y1="116"
+        x2="634"
+        y2="122"
+        class="s-ink"
+        stroke-width="2.6"
+        marker-end="url(#a-ink)"
+      />
+      <text x="642" y="127">leaves</text>
+      <text x="560" y="200" text-anchor="middle" class="f-mute">
+        stays low, with topspin
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 6.3.</b> The two rows of Table 6.2. The arriving ball is the same
+    in both. Left: blocked, it climbs. Right: a closed paddle swung upward sends
+    it back low and turning the other way.
+  </figcaption>
+</figure>
+
+<div class="box result">
+  <span class="lbl">Where chapter 6 leaves us</span>
+  <p>
+    A paddle is a surface that faces any direction and moves. Its direction is
+    its normal \(\nn\), and the dot product splits every vector into a part
+    along the normal and a part along the surface (6.3). Its motion is handled
+    by computing the hit as seen from the paddle, with the relative velocity
+    (6.13). The swing into the ball gives pace (6.16), and the swing across the
+    face gives spin (6.19). One function, <code>hit</code>, covers the paddle
+    and the table.
+  </p>
+</div>

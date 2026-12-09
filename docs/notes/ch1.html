@@ -1,0 +1,665 @@
+<style>
+  pre {
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    line-height: 1.5;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 0.8rem 1rem;
+    overflow-x: auto;
+    margin: 1rem 0;
+  }
+  .todo {
+    font-family: var(--sans);
+    font-size: 0.92rem;
+    color: var(--muted);
+    border-top: 1px solid var(--line);
+    margin-top: 3rem;
+    padding-top: 1rem;
+  }
+</style>
+
+<h1>The physics of <code>ttsim</code></h1>
+
+<h2 id="s1"><span class="n">1</span>A ball in the air, with gravity only</h2>
+
+<h3><span class="n">1.1</span>The question</h3>
+<p>
+  A simulator answers one question: <b>where is the ball at each instant?</b>
+</p>
+<p>
+  Start with the smallest version of that question. Hold a ball 20 cm above the
+  table and let go. It only moves up and down, so its position is a single
+  number: its height above the table. Call it \(y\). The height changes as time
+  passes, so it is a function of time, \(y(t)\). That function is what we want
+  to find.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 520 220"
+      role="img"
+      aria-label="A ball held above the table, with its height y"
+    >
+      <rect x="90" y="180" width="340" height="8" class="f-table" />
+      <text x="436" y="188" class="f-mute">table</text>
+      <line
+        x1="150"
+        y1="180"
+        x2="150"
+        y2="30"
+        class="s-acc"
+        stroke-width="2"
+        marker-end="url(#a-acc)"
+      />
+      <text x="138" y="36" text-anchor="end" class="it f-acc">y</text>
+      <text x="142" y="184" text-anchor="end" class="f-acc">0</text>
+      <circle cx="260" cy="70" r="14" class="f-ball s-ink" />
+      <line
+        x1="300"
+        y1="178"
+        x2="300"
+        y2="72"
+        class="s-mute"
+        marker-start="url(#a-mute)"
+        marker-end="url(#a-mute)"
+      />
+      <text x="310" y="130">height y(t)</text>
+      <line x1="150" y1="70" x2="244" y2="70" class="s-mute dot" />
+      <line
+        x1="260"
+        y1="88"
+        x2="260"
+        y2="128"
+        class="s-ink"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="252" y="118" text-anchor="end" class="f-mute">falling</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 1.1.</b> The position of the ball is one number: its height \(y\)
+    above the table, positive upward.
+  </figcaption>
+</figure>
+
+<h3>
+  <span class="n">1.2</span>We do not know where the ball is, but we know how it
+  changes
+</h3>
+<p>
+  Nobody hands us \(y(t)\). What physics gives us is a rule about how the motion
+  <em>changes</em>. To state that rule we need two more quantities.
+</p>
+<p>
+  The velocity is how fast the height changes. Watch the ball for a short time
+  \(\Delta t\). In that time its height changes by some amount \(\Delta y\). The
+  ratio \(\Delta y/\Delta t\) is how many metres of height it gains per second.
+  Shrinking \(\Delta t\) towards zero gives the velocity at one instant, which
+  is the derivative:
+</p>
+<div class="eq" id="eq-1-1">
+  <div class="m">\[ v = \frac{\dd y}{\dd t} \]</div>
+  <span class="no">(1.1)</span>
+</div>
+<p>
+  Because \(y\) points up, \(v \gt 0\) means the ball is rising and \(v \lt 0\)
+  means it is falling.
+</p>
+<p>
+  The acceleration is how fast the velocity changes, the same idea one level up.
+  If the velocity changes by \(\Delta v\) during \(\Delta t\), the acceleration
+  is
+</p>
+<div class="eq" id="eq-1-2">
+  <div class="m">\[ a = \frac{\dd v}{\dd t} \]</div>
+  <span class="no">(1.2)</span>
+</div>
+<p>
+  We stop at acceleration, and do not define "how fast the acceleration
+  changes", for one reason: acceleration is the quantity that physics tells us
+  directly. That is Newton's second law. A force \(F\) acting on a body of mass
+  \(m\) produces an acceleration, and the two are related by
+</p>
+<div class="eq" id="eq-1-3">
+  <div class="m">\[ m\,a = F \]</div>
+  <span class="no">(1.3)</span>
+</div>
+<p>
+  Read it as a recipe:
+  <em>tell me the force on the ball, and I can tell you its acceleration</em>,
+  \(a = F/m\). This is the only law of physics in the whole flight model.
+  Everything else in the simulator is the work of figuring out what \(F\) is in
+  each situation.
+</p>
+
+<h3><span class="n">1.3</span>The force: gravity</h3>
+<p>
+  For now the only force is the weight of the ball. Weight pulls downward with
+  strength \(m\,g\), where \(g = 9.81\) m/s². Our axis \(y\) points up and the
+  force points down, so it enters with a minus sign:
+</p>
+<div class="eq" id="eq-1-4">
+  <div class="m">\[ F = -m\,g \]</div>
+  <span class="no">(1.4)</span>
+</div>
+<p>
+  Put this force into Newton's law (1.3): \(m\,a = -m\,g\). The mass appears on
+  both sides and cancels:
+</p>
+<div class="eq" id="eq-1-5">
+  <div class="m">\[ a = -g \]</div>
+  <span class="no">(1.5)</span>
+</div>
+<p>
+  This says what \(g\) means in practice: every second, the velocity of the ball
+  changes by 9.81 m/s downward. It also says that, while gravity is the only
+  force, the mass does not matter. That stops being true in chapter 2, when the
+  air pushes on the ball, and it is the reason a 2.7 g ball flies so differently
+  from a stone.
+</p>
+
+<h3><span class="n">1.4</span>What we have is a differential equation</h3>
+<p>
+  Combine the definition of acceleration (1.2) with the result (1.5), and keep
+  the definition of velocity (1.1) next to it:
+</p>
+<div class="eq" id="eq-1-6">
+  <div class="m">
+    \[ \frac{\dd y}{\dd t} = v, \qquad \frac{\dd v}{\dd t} = -g \]
+  </div>
+  <span class="no">(1.6)</span>
+</div>
+<p>
+  Look at what this is. It does not say where the ball is. It says:
+  <em
+    >if you know the height and the velocity right now, here is how fast each of
+    them is changing right now</em
+  >. An equation that gives the rate of change of something instead of the thing
+  itself is a differential equation. Finding \(y(t)\) from it is called solving
+  it.
+</p>
+<p>
+  The pair \((y, v)\) is called the <b>state</b> of the ball: the minimum you
+  must know at one instant to predict what happens next. The height alone is not
+  enough. A ball at 20 cm could be on its way up or on its way down, and those
+  two futures are different. Height and velocity together are enough, because (1.6) then gives the change of both.
+</p>
+<p>
+  Written for the pair, (1.6) is a single statement: how fast the state
+  changes, given the state.
+</p>
+<div class="eq" id="eq-1-7">
+  <div class="m">
+    \[ \frac{\dd}{\dd t}\,(y,\; v) = (v,\; -g) \]
+  </div>
+  <span class="no">(1.7)</span>
+</div>
+
+<h3><span class="n">1.5</span>Solving it by hand</h3>
+<p>
+  This particular equation is simple enough to solve with two integrations. It
+  is worth doing once, because it gives an exact answer to compare the computer
+  against.
+</p>
+<p>
+  The first integration gives the velocity. The second part of (1.6) says \(v\)
+  changes at the constant rate \(-g\). A quantity that changes at a constant
+  rate grows in a straight line:
+</p>
+<div class="eq" id="eq-1-8">
+  <div class="m">\[ v(t) = v_0 - g\,t \]</div>
+  <span class="no">(1.8)</span>
+</div>
+<p>
+  Check it by differentiating: \(\dd v/\dd t = -g\). The constant \(v_0\) is the
+  velocity at \(t = 0\). The equation cannot know it. It only knows how the
+  velocity changes, not where it started, so the starting value has to be
+  supplied.
+</p>
+<p>
+  The second integration gives the height. The first part of (1.6) now reads
+  \(\dd y/\dd t = v_0 - g\,t\). Integrate each term: a constant \(v_0\)
+  integrates to \(v_0 t\), and \(t\) integrates to \(t^2/2\), which is where the
+  factor \(\tfrac12\) comes from:
+</p>
+<div class="eq" id="eq-1-9">
+  <div class="m">\[ y(t) = y_0 + v_0\,t - \tfrac12\,g\,t^2 \]</div>
+  <span class="no">(1.9)</span>
+</div>
+<p>
+  Again \(y_0\) is the height at \(t = 0\), supplied by us. The two starting
+  values \(y_0, v_0\) are exactly the state at the first instant.
+</p>
+<p>
+  For the dropped ball, let go from rest at 20 cm: \(y_0 = 0.2\), \(v_0 = 0\).
+  The ball reaches the table when \(y = 0\). From (1.9), \(0 = 0.2 - \tfrac12
+  \times 9.81 \times t^2\), so
+</p>
+<div class="eq" id="eq-1-10">
+  <div class="m">
+    \[ t = \sqrt{\frac{2 \times 0.2}{9.81}} = 0.202\ \text{s}, \qquad v = -9.81
+    \times 0.202 = -1.98\ \text{m/s} \]
+  </div>
+  <span class="no">(1.10)</span>
+</div>
+<p>
+  The ball takes a fifth of a second to fall and arrives at about 2 m/s. The
+  velocity comes from (1.8).
+</p>
+
+<h3><span class="n">1.6</span>Solving it with a computer</h3>
+<p>
+  Solving by hand worked because the force was constant. In chapter 2 the force
+  will depend on the velocity, and no formula like (1.9) will exist. So we need
+  a method that does not rely on finding a formula. It comes from reading the
+  definition of velocity backwards.
+</p>
+<p>
+  Equation (1.1) says \(v\) is the ratio \(\Delta y/\Delta t\) for a small
+  \(\Delta t\). Turn that around: during a small time \(\Delta t\), the height
+  changes by about \(v\,\Delta t\). So the height a moment later is the height
+  now plus that change:
+</p>
+<div class="eq" id="eq-1-11">
+  <div class="m">\[ y(t + \Delta t) = y(t) + v(t)\,\Delta t \]</div>
+  <span class="no">(1.11)</span>
+</div>
+<p>
+  The same reading of (1.2) gives the velocity a moment later, and (1.5) says
+  the acceleration is \(-g\):
+</p>
+<div class="eq" id="eq-1-12">
+  <div class="m">
+    \[ v(t + \Delta t) = v(t) + a(t)\,\Delta t = v(t) - g\,\Delta t \]
+  </div>
+  <span class="no">(1.12)</span>
+</div>
+<p>
+  That is the whole idea of a simulator:
+  <b
+    >know the state now, use the rule to get the state a moment later, and
+    repeat</b
+  >. Here it is as a program that drops the ball and stops when it reaches the
+  table. In the program the step \(\Delta t\) is the variable <code>dt</code>:
+</p>
+<pre>
+GRAVITY = 9.81  # g, in m/s²
+dt = 0.001  # the step, in s
+
+height, velocity, time = 0.2, 0.0, 0.0
+
+while height &gt; 0:
+    height = height + velocity * dt  # equation (1.11)
+    velocity = velocity - GRAVITY * dt  # equation (1.12)
+    time = time + dt
+
+print(time, velocity)</pre>
+<p>Table 1.1 gives what it prints for three values of the step.</p>
+<div class="tbl">
+  <table>
+    <caption>
+      <b>Table 1.1.</b>
+      The dropped ball, computed with three steps and solved exactly.
+    </caption>
+    <tr>
+      <th>Step \(\Delta t\)</th>
+      <th>Steps taken</th>
+      <th>Time to reach the table</th>
+      <th>Velocity on arrival</th>
+    </tr>
+    <tr>
+      <td>0.01 s</td>
+      <td>21</td>
+      <td>0.210 s</td>
+      <td>−2.06 m/s</td>
+    </tr>
+    <tr>
+      <td>0.001 s</td>
+      <td>203</td>
+      <td>0.203 s</td>
+      <td>−1.99 m/s</td>
+    </tr>
+    <tr>
+      <td>0.0001 s</td>
+      <td>2020</td>
+      <td>0.202 s</td>
+      <td>−1.98 m/s</td>
+    </tr>
+    <tr>
+      <td>exact, from (1.10)</td>
+      <td></td>
+      <td>0.202 s</td>
+      <td>−1.98 m/s</td>
+    </tr>
+  </table>
+</div>
+<p>
+  The program was never told formula (1.9), only the rule (1.6), and the columns
+  “Time to reach the table” and “Velocity on arrival” of Table 1.1 approach the
+  exact answer as the step shrinks.
+</p>
+<p>
+  The program is not exact, and the reason is in (1.11). It uses one value of
+  \(v\) for the whole step, as if the velocity stayed frozen during \(\Delta
+  t\). It does not: the ball keeps speeding up inside the step. Figure 1.2 shows
+  the result with a deliberately large step. The simulated ball starts each step
+  with a velocity that is already out of date, so it lags behind the real one. A
+  smaller \(\Delta t\) means the velocity is frozen for less time, so the
+  mistake per step is smaller, at the price of more steps. The program also
+  stops only after it notices \(y \le 0\), so it can overshoot the table by up
+  to one step.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 680 290"
+      role="img"
+      aria-label="Height against time: exact solution and the step-by-step solution"
+    >
+      <line
+        x1="70"
+        y1="230"
+        x2="640"
+        y2="230"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <line
+        x1="70"
+        y1="230"
+        x2="70"
+        y2="20"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="648" y="234">t (s)</text>
+      <text x="58" y="18" text-anchor="end">y (m)</text>
+      <g class="f-mute">
+        <text x="62" y="234" text-anchor="end">0</text>
+        <text x="62" y="171.5" text-anchor="end">0.10</text>
+        <text x="62" y="109" text-anchor="end">0.20</text>
+        <text x="62" y="46.5" text-anchor="end">0.30</text>
+        <text x="266.4" y="250" text-anchor="middle">0.10</text>
+        <text x="462.9" y="250" text-anchor="middle">0.20</text>
+      </g>
+      <polyline
+        points="70.0,105.0 73.9,105.0 77.9,105.0 81.8,105.1 85.7,105.2 89.7,105.3 93.6,105.4 97.5,105.6 101.4,105.8 105.4,106.0 109.3,106.2 113.2,106.5 117.2,106.8 121.1,107.1 125.0,107.4 129.0,107.8 132.9,108.1 136.8,108.5 140.8,109.0 144.7,109.4 148.6,109.9 152.6,110.4 156.5,110.9 160.4,111.5 164.3,112.1 168.3,112.7 172.2,113.3 176.1,113.9 180.1,114.6 184.0,115.3 187.9,116.0 191.9,116.8 195.8,117.6 199.7,118.4 203.7,119.2 207.6,120.0 211.5,120.9 215.4,121.8 219.4,122.7 223.3,123.7 227.2,124.6 231.2,125.6 235.1,126.6 239.0,127.7 243.0,128.7 246.9,129.8 250.8,130.9 254.8,132.1 258.7,133.3 262.6,134.4 266.6,135.7 270.5,136.9 274.4,138.2 278.3,139.4 282.3,140.8 286.2,142.1 290.1,143.5 294.1,144.8 298.0,146.3 301.9,147.7 305.9,149.1 309.8,150.6 313.7,152.1 317.7,153.7 321.6,155.2 325.5,156.8 329.4,158.4 333.4,160.0 337.3,161.7 341.2,163.4 345.2,165.1 349.1,166.8 353.0,168.6 357.0,170.3 360.9,172.1 364.8,174.0 368.8,175.8 372.7,177.7 376.6,179.6 380.6,181.5 384.5,183.5 388.4,185.5 392.3,187.5 396.3,189.5 400.2,191.5 404.1,193.6 408.1,195.7 412.0,197.8 415.9,200.0 419.9,202.1 423.8,204.3 427.7,206.5 431.7,208.8 435.6,211.1 439.5,213.4 443.4,215.7 447.4,218.0 451.3,220.4 455.2,222.8 459.2,225.2 463.1,227.6"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <polyline
+        points="70.0,105.0 148.6,105.0 227.2,114.8 305.9,134.4 384.5,163.9 463.1,203.1"
+        class="s-force f-none"
+        stroke-width="1.8"
+      />
+      <circle cx="70.0" cy="105.0" r="3.5" class="f-force" />
+      <circle cx="148.6" cy="105.0" r="3.5" class="f-force" />
+      <circle cx="227.2" cy="114.8" r="3.5" class="f-force" />
+      <circle cx="305.9" cy="134.4" r="3.5" class="f-force" />
+      <circle cx="384.5" cy="163.9" r="3.5" class="f-force" />
+      <circle cx="463.1" cy="203.1" r="3.5" class="f-force" />
+      <line
+        x1="470"
+        y1="44"
+        x2="494"
+        y2="44"
+        class="s-acc"
+        stroke-width="2.4"
+      />
+      <text x="500" y="48">exact, equation (1.9)</text>
+      <line
+        x1="470"
+        y1="66"
+        x2="494"
+        y2="66"
+        class="s-force"
+        stroke-width="1.8"
+      />
+      <circle cx="482" cy="66" r="3.5" class="f-force" />
+      <text x="500" y="70">program, Δt = 0.04 s</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 1.2.</b> The dropped ball. Each red dot is one pass through the
+    loop with a large step of 0.04 s. In the first step the velocity is still
+    zero, so the simulated ball does not move at all, and from then on it stays
+    above the real one.
+  </figcaption>
+</figure>
+
+<p>
+  A later chapter replaces steps (1.11) and (1.12) with a more careful version
+  that looks at the velocity in the middle of the step instead of freezing the
+  starting one. The idea stays the one in this loop.
+</p>
+
+<h3><span class="n">1.7</span>From one direction to three</h3>
+<p>
+  A real shot also travels along the table and can drift sideways, so one number
+  is no longer enough to say where the ball is. We need three, one for each
+  direction of Figure 1.3: along the table, called \(x\), upward, called \(y\),
+  and across the table, called \(z\). The three numbers of the position are
+  written \(p_x\), \(p_y\) and \(p_z\).
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 680 250"
+      role="img"
+      aria-label="Side view of the table with the three axes"
+    >
+      <line
+        x1="40"
+        y1="220"
+        x2="640"
+        y2="220"
+        class="s-mute"
+        stroke-width="1.5"
+      />
+      <rect x="134.5" y="106" width="411" height="6" class="f-table" />
+      <line x1="175" y1="112" x2="175" y2="220" class="s-mute" />
+      <line x1="505" y1="112" x2="505" y2="220" class="s-mute" />
+      <line x1="340" y1="106" x2="340" y2="83" class="s-ink" stroke-width="3" />
+      <path d="M150 62 Q250 20 400 100" class="s-mute dash f-none" />
+      <line
+        x1="340"
+        y1="220"
+        x2="420"
+        y2="220"
+        class="s-acc"
+        stroke-width="2"
+        marker-end="url(#a-acc)"
+      />
+      <line
+        x1="340"
+        y1="220"
+        x2="340"
+        y2="160"
+        class="s-acc"
+        stroke-width="2"
+        marker-end="url(#a-acc)"
+      />
+      <circle cx="340" cy="220" r="6" class="s-acc f-none" stroke-width="1.5" />
+      <circle cx="340" cy="220" r="2" class="f-acc" />
+      <text x="428" y="225" class="it f-acc">x</text>
+      <text x="348" y="168" class="it f-acc">y</text>
+      <text x="330" y="240" text-anchor="end" class="f-acc">
+        <tspan class="it">z</tspan>
+        (toward you)
+      </text>
+      <circle cx="220" cy="42" r="9" class="f-ball s-ink" />
+      <line
+        x1="220"
+        y1="42"
+        x2="275"
+        y2="36"
+        class="s-ink"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="282" y="38">velocity</text>
+      <line
+        x1="134.5"
+        y1="132"
+        x2="545.5"
+        y2="132"
+        class="s-mute"
+        marker-start="url(#a-mute)"
+        marker-end="url(#a-mute)"
+      />
+      <text x="250" y="150" text-anchor="middle" class="f-mute">2.74 m</text>
+      <line
+        x1="600"
+        y1="106"
+        x2="600"
+        y2="220"
+        class="s-mute"
+        marker-start="url(#a-mute)"
+        marker-end="url(#a-mute)"
+      />
+      <text x="608" y="168" class="f-mute">0.76 m</text>
+      <text x="332" y="98" text-anchor="end" class="f-mute">net</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 1.3.</b> The three directions, seen from the side. The origin is
+    on the floor under the centre of the table, so the table surface is at \(p_y
+    = 0.76\) m and the net is at \(p_x = 0\).
+  </figcaption>
+</figure>
+
+<p>
+  Nothing new has to be learned for the extra directions. Everything in sections
+  1.2 to 1.6 was about one direction, and each direction obeys the same
+  statements on its own: the direction \(x\) has its own velocity \(v_x = \dd
+  p_x/\dd t\), and Newton's law holds for it with the part of the force that
+  acts along \(x\). So we would write (1.1) three times, (1.2) three times, and
+  (1.3) three times.
+</p>
+<p>
+  A <b>vector</b> is the shorthand that avoids writing everything three times.
+  It is three numbers kept together and written as one bold letter:
+</p>
+<div class="eq" id="eq-1-13">
+  <div class="m">
+    \[ \pp = (p_x,\; p_y,\; p_z), \qquad \vv = (v_x,\; v_y,\; v_z), \qquad
+    \mathbf{F} = (F_x,\; F_y,\; F_z) \]
+  </div>
+  <span class="no">(1.13)</span>
+</div>
+<p>
+  \(\pp\) is the position, \(\vv\) the velocity, \(\mathbf{F}\) the force. An
+  equation between vectors means three ordinary equations, one per direction.
+  With that convention, (1.1) and (1.3) become
+</p>
+<div class="eq" id="eq-1-14">
+  <div class="m">
+    \[ \frac{\dd\pp}{\dd t} = \vv, \qquad m\,\frac{\dd\vv}{\dd t} = \mathbf{F}
+    \]
+  </div>
+  <span class="no">(1.14)</span>
+</div>
+<p>
+  The state of the ball is now \((\pp, \vv)\): six numbers instead of two. The
+  height \(y\) of sections 1.1 to 1.6 was measured from the table to the lowest
+  point of the ball. \(p_y\) is measured from the floor to its centre, so with
+  the table top at \(h_T = 0.76\) m and a ball of radius \(r = 0.02\) m, \(y =
+  p_y - h_T - r\). The velocity \(v\) of those sections is \(v_y\).
+</p>
+<p>
+  Weight pulls down and has no part along the table or across it. Collect that
+  into one vector, the acceleration of gravity \(\gv\), whose only entry that is
+  not zero is the vertical one. The force is the mass times it:
+</p>
+<div class="eq" id="eq-1-15">
+  <div class="m">\[ \mathbf{F} = m\,\gv, \qquad \gv = (0,\; -g,\; 0) \]</div>
+  <span class="no">(1.15)</span>
+</div>
+<p>
+  Put (1.15) into (1.14). The mass cancels as it did in (1.5), and the rule for
+  the state \((\pp, \vv)\) is
+</p>
+<div class="eq" id="eq-1-16">
+  <div class="m">
+    \[ \frac{\dd}{\dd t}\,(\pp,\; \vv) = (\vv,\; \gv) \]
+  </div>
+  <span class="no">(1.16)</span>
+</div>
+<p>
+  It is (1.7) with a vector in each place. One direction at a time, it is (1.6)
+  with \(-g\) replaced by the entry of \(\gv\) for that direction. So each
+  direction is solved by (1.8) and (1.9), and the three solutions written as one
+  are
+</p>
+<div class="eq" id="eq-1-17">
+  <div class="m">\[ \pp(t) = \pp_0 + \vv_0\,t + \tfrac12\,\gv\,t^2 \]</div>
+  <span class="no">(1.17)</span>
+</div>
+<p>
+  Here \(\pp_0\) and \(\vv_0\) are the position and the velocity at \(t = 0\).
+  Along \(x\) and \(z\) the entry of \(\gv\) is zero, so the last term vanishes
+  and the ball keeps drifting forward and sideways at the speed it started with.
+  Along \(y\) the last term is \(-\tfrac12\,g\,t^2\), the fall of (1.9). Steady
+  motion forward combined with accelerating motion downward: that shape is a
+  parabola.
+</p>
+<p>
+  The program changes just as little. The loop keeps the same two lines, applied
+  to three numbers instead of one:
+</p>
+<pre>
+GRAVITY = 9.81  # g, in m/s²
+dt = 0.001  # the step, in s
+
+position = [-1.0, 1.18, 0.0]  # p: along x, y, z
+velocity = [5.0, 1.0, 0.0]  # v
+acceleration = [0.0, -GRAVITY, 0.0]  # the vector g of (1.15)
+
+for step in range(405):
+    for axis in range(3):
+        # equations (1.11) and (1.12), once per direction
+        position[axis] = position[axis] + velocity[axis] * dt
+        velocity[axis] = velocity[axis] + acceleration[axis] * dt</pre>
+
+<div class="box example">
+  <span class="lbl"
+    >Worked example 1.1 · Where does a shot land without air?</span
+  >
+  <p>
+    Launch the ball from \(p_x = -1\) m, with its lowest point 40 cm above the
+    table, at 5 m/s forward and 1 m/s upward. The height of the lowest point
+    above the table is the \(y\) of (1.9), so \(y_0 = 0.4\) m, \(v_0 = 1\) m/s,
+    and the ball lands when \(y = 0\).
+  </p>
+  <ol>
+    <li>
+      Height, from (1.9): \(0 = 0.4 + t - \tfrac12 \times 9.81\,t^2\). This is a
+      quadratic in \(t\), and its positive solution is \(t = 0.4052\) s.
+    </li>
+    <li>
+      Distance, from the \(x\) entry of (1.17): \(p_x = -1 + 5 \times 0.4052 =
+      1.026\) m.
+    </li>
+  </ol>
+  <p>
+    With gravity alone the ball lands 1.026 m past the net. A real ball is also
+    pushed by the air it moves through. Chapter 2 adds that push and launches
+    this same shot again.
+  </p>
+</div>
+
+<div class="box result">
+  <span class="lbl">Where chapter 1 leaves us</span>
+  <p>
+    The state of the ball is its position and velocity. Newton's law (1.3) turns
+    a force into an acceleration. A simulator is a loop that uses the
+    acceleration to update the velocity (1.12) and the velocity to update the
+    position (1.11), one small step \(\Delta t\) at a time. With gravity alone,
+    that loop reproduces the parabola (1.17).
+  </p>
+</div>

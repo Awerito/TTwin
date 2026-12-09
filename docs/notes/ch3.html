@@ -1,0 +1,849 @@
+<h2 id="s3"><span class="n">3</span>Spin bends the path</h2>
+
+<h3><span class="n">3.1</span>What chapter 2 is missing</h3>
+<p>
+  The ball of chapters 1 and 2 does not spin. A real shot almost always does,
+  and spin changes where the ball goes: with topspin it dips and lands short,
+  with backspin it floats and lands long.
+</p>
+<p>
+  The method is unchanged again. We need the force that the air makes on a
+  <em>spinning</em> ball, and then one more term in the acceleration. But first
+  we need a way to say how much a ball is spinning, with numbers.
+</p>
+
+<h3><span class="n">3.2</span>Describing spin with a number</h3>
+<p>
+  Start with the simplest case: a ball flying along the table and spinning about
+  an axis that goes across the table, like a wheel rolling forward or backward.
+  Then one number is enough: how fast it turns. It is written \(\omega\)
+  (omega).
+</p>
+<p>
+  Players talk about spin in turns per minute, rpm. The equations use
+  <b>radians per second</b> instead, and the reason is practical. A radian is
+  the angle for which a point on the rim of a wheel travels a distance equal to
+  the radius. One full turn is \(2\pi\) radians, because in one full turn the
+  point travels the whole circumference, \(2\pi r\), which is \(2\pi\) times the
+  radius. So if the ball turns \(\omega\) radians every second, a point on its
+  surface travels \(\omega\) times the radius every second. That surface speed
+  is written \(v_s\):
+</p>
+<div class="eq" id="eq-3-1">
+  <div class="m">\[ v_s = \omega\,r \]</div>
+  <span class="no">(3.1)</span>
+</div>
+<p>
+  With rpm that formula would need a conversion factor every time. To convert
+  once: 3000 rpm is 50 turns per second, and each turn is \(2\pi\) radians, so
+  \(\omega = 50 \times 2\pi = 314\) rad/s. With \(r = 0.02\) m, the surface of
+  that ball moves at \(314 \times 0.02 = 6.3\) m/s around its centre.
+</p>
+<p>
+  That number explains why spin matters at all. The ball flies at 5 to 10 m/s,
+  and its surface is moving at 6 m/s on top of that. The two speeds are of the
+  same size.
+</p>
+<p>
+  The two senses of this rotation are <b>topspin</b> and <b>backspin</b>, named
+  after what the top of the ball does (Figure 3.1).
+</p>
+
+<figure>
+  <div class="fig">
+    <svg viewBox="17 0 640 198" role="img" aria-label="Topspin and backspin">
+      <circle cx="170" cy="95" r="40" class="f-ball s-ink" />
+      <path
+        d="M125 69 A52 52 0 0 1 215 69"
+        class="s-spin f-none"
+        stroke-width="2.2"
+        marker-end="url(#a-spin)"
+      />
+      <line
+        x1="214"
+        y1="95"
+        x2="266"
+        y2="95"
+        class="s-ink"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="272" y="100" class="it">v</text>
+      <text x="170" y="166" text-anchor="middle" font-weight="600">
+        topspin
+      </text>
+      <text x="170" y="185" text-anchor="middle" class="f-mute">
+        the top moves forward
+      </text>
+      <circle cx="470" cy="95" r="40" class="f-ball s-ink" />
+      <path
+        d="M515 69 A52 52 0 0 0 425 69"
+        class="s-spin f-none"
+        stroke-width="2.2"
+        marker-end="url(#a-spin)"
+      />
+      <line
+        x1="514"
+        y1="95"
+        x2="566"
+        y2="95"
+        class="s-ink"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="572" y="100" class="it">v</text>
+      <text x="470" y="166" text-anchor="middle" font-weight="600">
+        backspin
+      </text>
+      <text x="470" y="185" text-anchor="middle" class="f-mute">
+        the top moves backward
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 3.1.</b> Two balls flying to the right, seen from the side. The
+    curved arrow is the rotation.
+  </figcaption>
+</figure>
+
+<h3><span class="n">3.3</span>Why a spinning ball curves</h3>
+<p>
+  Imagine riding on the ball. From there the air comes at you head-on, flows
+  around the ball, and closes up again behind it. For a ball without spin the
+  picture is the same above and below, so the air leaves straight back. That is
+  the drag of chapter 2.
+</p>
+<p>
+  Now give the ball topspin. Its surface drags along the thin layer of air that
+  touches it, and it does so differently on the two sides (Figure 3.2).
+</p>
+<p>
+  Under the ball the surface moves backward, the same way the air is going. The
+  air is carried along, stays attached to the ball, and follows it further round
+  the back.
+</p>
+<p>
+  Over the ball the surface moves forward, against the air. The air is held back
+  and lets go of the ball early.
+</p>
+<p>
+  The result is that the air does not leave straight back any more. It leaves
+  tilted <em>upward</em>. The ball has thrown air upward, so the air pushes the
+  ball <em>downward</em>. It is the same argument that gave drag in chapter 2:
+  the ball pushes the air one way, the air pushes the ball the other way. This
+  sideways push is called the <b>Magnus force</b>.
+</p>
+<p>
+  With backspin the picture is flipped top to bottom: the air leaves tilted
+  downward and the ball is pushed up.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 680 330"
+      role="img"
+      aria-label="Air flow around a ball with topspin"
+    >
+      <path
+        d="M306 140 C220 110 120 86 40 72 L40 128 C150 150 240 185 312 196 Z"
+        class="f-air"
+        fill-opacity=".18"
+      />
+      <path
+        d="M640 80 C500 80 420 70 340 70 S140 52 40 38"
+        class="s-air f-none"
+        stroke-width="1.5"
+        marker-end="url(#a-air)"
+      />
+      <path
+        d="M640 112 C500 112 420 100 340 100 S150 90 40 70"
+        class="s-air f-none"
+        stroke-width="1.5"
+        marker-end="url(#a-air)"
+      />
+      <path
+        d="M640 215 C500 215 420 226 340 226 C270 226 200 172 40 130"
+        class="s-air f-none"
+        stroke-width="1.5"
+        marker-end="url(#a-air)"
+      />
+      <path
+        d="M640 248 C500 248 420 258 340 258 C250 258 160 216 40 176"
+        class="s-air f-none"
+        stroke-width="1.5"
+        marker-end="url(#a-air)"
+      />
+      <line
+        x1="235"
+        y1="150"
+        x2="135"
+        y2="117"
+        class="s-air"
+        stroke-width="3"
+        marker-end="url(#a-air)"
+      />
+      <circle cx="340" cy="165" r="42" class="f-ball s-ink" />
+      <path
+        d="M319.2 153 A24 24 0 0 1 360.8 153"
+        class="s-spin f-none"
+        stroke-width="2"
+        marker-end="url(#a-spin)"
+      />
+      <line
+        x1="322"
+        y1="113"
+        x2="358"
+        y2="113"
+        class="s-spin"
+        stroke-width="2"
+        marker-end="url(#a-spin)"
+      />
+      <line
+        x1="358"
+        y1="216"
+        x2="322"
+        y2="216"
+        class="s-spin"
+        stroke-width="2"
+        marker-end="url(#a-spin)"
+      />
+      <line
+        x1="340"
+        y1="165"
+        x2="340"
+        y2="200"
+        class="s-force"
+        stroke-width="2.6"
+        marker-end="url(#a-force)"
+      />
+      <line
+        x1="382"
+        y1="165"
+        x2="450"
+        y2="165"
+        class="s-ink"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="456" y="170" class="it">v</text>
+      <line
+        x1="632"
+        y1="150"
+        x2="545"
+        y2="150"
+        class="s-air"
+        stroke-width="1.5"
+        marker-end="url(#a-air)"
+      />
+      <text x="588" y="140" text-anchor="middle" class="f-air">
+        oncoming air
+      </text>
+      <text x="340" y="24" text-anchor="middle" class="f-spin">
+        over the ball: surface moves against the air, the air lets go early
+      </text>
+      <text x="340" y="304" text-anchor="middle" class="f-spin">
+        under the ball: surface moves with the air, the air follows the ball
+        round
+      </text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 3.2.</b> Topspin, seen riding on the ball: the air arrives from
+    the right. The thick blue arrow is the air leaving, tilted upward. The red
+    arrow is the push on the ball, downward.
+  </figcaption>
+</figure>
+
+<h3><span class="n">3.4</span>How strong the push is</h3>
+<p>
+  The Magnus force comes from throwing air, exactly like drag. So its natural
+  size is the same estimate chapter 2 found for drag: the air met per second
+  times how hard it is thrown, \(\rho\,A\,v^2\), with \(v\) the speed of the
+  ball, \(\rho = 1.204\) kg/m³ the density of air and \(A = 0.00126\) m² the
+  area of the ball seen from the front. Again only a measured fraction of it is
+  real. For drag that fraction was written \(\tfrac12 C_D\), giving \(F_D =
+  \tfrac12\,C_D\,\rho\,A\,v^2\). Here, by the same convention, it is written
+  \(\tfrac12 C_L\):
+</p>
+<div class="eq" id="eq-3-2">
+  <div class="m">\[ F_M = \tfrac12\,C_L\,\rho\,A\,v^2 \]</div>
+  <span class="no">(3.2)</span>
+</div>
+<p>
+  There is one difference with drag. The drag fraction \(C_D\) was a fixed
+  number. \(C_L\) cannot be: with no spin the air leaves straight and there is
+  no sideways push at all, so \(C_L\) must be zero, and it must grow as the ball
+  spins faster.
+</p>
+<p>
+  What should it grow with? What tilts the air is the surface of the ball moving
+  relative to the air flowing past. So compare those two speeds, the surface
+  speed \(v_s\) of (3.1) and the speed of the ball \(v\). Their ratio is called
+  the <b>spin ratio</b>:
+</p>
+<div class="eq" id="eq-3-3">
+  <div class="m">\[ S = \frac{v_s}{v} = \frac{\omega\,r}{v} \]</div>
+  <span class="no">(3.3)</span>
+</div>
+<p>
+  \(S = 0\) is a ball without spin. \(S = 1\) is a ball whose surface moves as
+  fast as the ball flies. For 3000 rpm at 10 m/s, \(S = 6.3 / 10 = 0.63\).
+</p>
+
+<div class="box assume">
+  <span class="lbl">Assumption 2 · Lift coefficient</span>
+  <p>
+    These notes take \(C_L\) proportional to the spin ratio, with slope \(c_L\),
+    up to a ceiling \(C_{L,\max}\):
+  </p>
+  <div class="eq" id="eq-3-4">
+    <div class="m">
+      \[ C_L = \min\bigl(c_L\,S,\; C_{L,\max}\bigr), \qquad c_L = 0.25, \qquad
+      C_{L,\max} = 0.35 \]
+    </div>
+    <span class="no">(3.4)</span>
+  </div>
+  <p>
+    The two numbers are a fit to measurements, not something derived. The
+    ceiling is reached at \(S = C_{L,\max}/c_L = 0.35 / 0.25 = 1.4\): beyond
+    that, spinning faster does not tilt the air any more.
+  </p>
+</div>
+
+<p>Below the ceiling, put (3.4) and (3.3) into (3.2):</p>
+<div class="eq" id="eq-3-5">
+  <div class="m">
+    \[ F_M = \tfrac12\,c_L\,\frac{\omega\,r}{v}\,\rho\,A\,v^2 =
+    \tfrac12\,c_L\,\rho\,A\,r\,\omega\,v \]
+  </div>
+  <span class="no">(3.5)</span>
+</div>
+<p>
+  The \(v\) in the denominator of \(S\) cancels one of the two \(v\) of \(v^2\).
+  So the Magnus force is proportional to spin times speed, not to speed squared.
+  Divide by the mass of the ball, \(m = 0.0027\) kg, to get an acceleration, and
+  collect the constants into one number, as chapter 2 did with \(k\):
+</p>
+<div class="eq" id="eq-3-6">
+  <div class="m">
+    \[ a_M = k_M\,\omega\,v, \qquad k_M = \frac{c_L\,\rho\,A\,r}{2m} =
+    \frac{0.25 \times 1.204 \times 0.00126 \times 0.02}{2 \times 0.0027} =
+    0.0014 \]
+  </div>
+  <span class="no">(3.6)</span>
+</div>
+<p>
+  \(k_M\) has no units, because \(\omega\,v\) already has the units of an
+  acceleration. For 3000 rpm at 10 m/s: \(a_M = 0.0014 \times 314 \times 10 =
+  4.4\) m/s². That is almost half of gravity. A ball with that topspin drops as
+  if gravity were \(9.81 + 4.4 = 14.2\) m/s², and with that backspin as if it
+  were \(9.81 - 4.4 = 5.4\) m/s².
+</p>
+
+<h3><span class="n">3.5</span>The direction, for any spin</h3>
+<p>
+  So far the spin axis was fixed across the table. A ball can also spin about a
+  vertical axis (sidespin), or about any tilted axis. One number is no longer
+  enough: we need to say <em>how fast</em> it turns and
+  <em>about which axis</em>.
+</p>
+<p>
+  Both fit in one vector, written \(\ww\). Its direction is the spin axis and
+  its length is the rate of turning in rad/s. An axis has two ends, so a rule
+  picks one: curl the fingers of your right hand the way the ball turns, and
+  your thumb points along \(\ww\).
+</p>
+<p>
+  Apply it to topspin on a ball flying in \(+x\). In the side view of Figure 3.1
+  that ball turns clockwise. Curl your right hand clockwise and the thumb points
+  away from you, into the screen. In our axes \(x\) runs along the table, \(y\)
+  is up, and \(z\) points out of the side view toward you. So the thumb is along
+  \(-z\). Writing \(\ww_{\text{top}}\) for the spin vector of that ball with
+  topspin, and \(\ww_{\text{back}}\) with backspin:
+</p>
+<div class="eq" id="eq-3-7">
+  <div class="m">
+    \[ \ww_{\text{top}} = (0,\,0,\,-\omega), \qquad \ww_{\text{back}} =
+    (0,\,0,\,+\omega) \]
+  </div>
+  <span class="no">(3.7)</span>
+</div>
+<p>
+  Now the direction of the push. From section 3.3 we know three things about it:
+</p>
+<ol>
+  <li>
+    It is <b>perpendicular to the velocity</b>. It pushes the ball sideways off
+    its path. Any push along the path is already counted as drag.
+  </li>
+  <li>
+    It is <b>perpendicular to the spin axis</b>. The surface moves around the
+    axis, so it throws air around the axis, never along it.
+  </li>
+  <li>
+    It <b>reverses when the spin reverses</b>, as topspin and backspin showed.
+  </li>
+</ol>
+<p>
+  So we need an operation that takes two vectors, \(\ww\) and \(\vv\), and
+  returns a third one perpendicular to both. That operation exists and is called
+  the <b>cross product</b>. For two vectors \(\mathbf{a}\) and \(\mathbf{b}\) it
+  is defined as
+</p>
+<div class="eq" id="eq-3-8">
+  <div class="m">
+    \[ \mathbf{a}\times\mathbf{b} = \bigl(a_y b_z - a_z b_y,\;\; a_z b_x - a_x
+    b_z,\;\; a_x b_y - a_y b_x\bigr) \]
+  </div>
+  <span class="no">(3.8)</span>
+</div>
+<p>
+  It looks arbitrary, but it is built to have exactly the properties we need:
+</p>
+<ul>
+  <li>
+    The result is perpendicular to both \(\mathbf{a}\) and \(\mathbf{b}\). Try
+    it with \(\mathbf{a} = (1,0,0)\) along \(x\) and \(\mathbf{b} = (0,1,0)\)
+    along \(y\): every term is zero except the last, \(1 \times 1\), so the
+    result is \((0,0,1)\), along \(z\).
+  </li>
+  <li>
+    Its length is \(\lvert\mathbf{a}\rvert\,\lvert\mathbf{b}\rvert\) when the
+    two are perpendicular, and it shrinks to zero as they become parallel. Try
+    \(\mathbf{a} = \mathbf{b} = (1,0,0)\): every term cancels and the result is
+    \((0,0,0)\).
+  </li>
+  <li>Swapping the two, or reversing one of them, reverses the result.</li>
+</ul>
+<p>
+  Check it on the case we already understand. Topspin, flying in \(+x\) at speed
+  \(v\): \(\ww = \ww_{\text{top}} = (0,0,-\omega)\) from (3.7) and \(\vv =
+  (v,0,0)\). In (3.8) only the middle entry survives, \(a_z b_x =
+  (-\omega)(v)\):
+</p>
+<div class="eq" id="eq-3-9">
+  <div class="m">\[ \ww\times\vv = (0,\; -\omega\,v,\; 0) \]</div>
+  <span class="no">(3.9)</span>
+</div>
+<p>
+  It points along \(-y\), downward, which is where section 3.3 said topspin
+  pushes. And its length is \(\omega\,v\), which is exactly the product in
+  (3.6). So the direction and the size are both delivered by one expression:
+</p>
+<div class="eq" id="eq-3-10">
+  <div class="m">\[ \mathbf{a}_M = k_M\;\ww\times\vv \]</div>
+  <span class="no">(3.10)</span>
+</div>
+<p>
+  The signs of (3.7) belong to a ball flying towards \(+x\), and using them for
+  any other ball is the easy mistake here. Turn the ball around. It flies
+  towards \(-x\), so \(\vv = (-v, 0, 0)\). With topspin its top still moves the
+  way it flies, now towards \(-x\), so it turns the other way and its spin
+  vector is \((0, 0, +\omega)\), the one (3.7) calls backspin. The cross product
+  (3.8) does not go by the name:
+</p>
+<div class="eq" id="eq-3-11">
+  <div class="m">
+    \[ \ww\times\vv = (0,\,0,\,+\omega)\times(-v,\,0,\,0) = (0,\; -\omega\,v,\; 0) \]
+  </div>
+  <span class="no">(3.11)</span>
+</div>
+<p>
+  The push is downward again, as it has to be for topspin. So the sign of
+  \(\omega_z\) alone does not say whether a spin is topspin or backspin. The
+  spin and the velocity together do, and (3.10) uses both.
+</p>
+<p>
+  The second property of the cross product also says something physical. If the
+  spin axis points along the flight direction, like a rifle bullet, \(\ww\) and
+  \(\vv\) are parallel and the push is zero. That is right: such a ball looks
+  the same on every side to the oncoming air, so there is no reason for the air
+  to leave tilted any particular way.
+</p>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="45 0 520 205"
+      role="img"
+      aria-label="Direction of the Magnus push for topspin"
+    >
+      <circle cx="260" cy="92" r="36" class="f-ball s-ink" />
+      <path
+        d="M224.8 62.4 A46 46 0 0 1 295.2 62.4"
+        class="s-spin f-none"
+        stroke-width="2"
+        marker-end="url(#a-spin)"
+      />
+      <circle cx="260" cy="92" r="9" class="s-spin f-none" stroke-width="1.8" />
+      <line
+        x1="253.6"
+        y1="85.6"
+        x2="266.4"
+        y2="98.4"
+        class="s-spin"
+        stroke-width="1.8"
+      />
+      <line
+        x1="266.4"
+        y1="85.6"
+        x2="253.6"
+        y2="98.4"
+        class="s-spin"
+        stroke-width="1.8"
+      />
+      <text x="260" y="24" text-anchor="middle" class="f-spin">
+        spin vector ω: into the screen (the crossed circle)
+      </text>
+      <line
+        x1="296"
+        y1="92"
+        x2="380"
+        y2="92"
+        class="s-ink"
+        stroke-width="2"
+        marker-end="url(#a-ink)"
+      />
+      <text x="388" y="97" class="it">v</text>
+      <line
+        x1="260"
+        y1="128"
+        x2="260"
+        y2="184"
+        class="s-force"
+        stroke-width="2.6"
+        marker-end="url(#a-force)"
+      />
+      <text x="270" y="172" class="f-force">ω × v: the push</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 3.3.</b> Topspin, side view. The spin vector points into the
+    screen, the velocity to the right, and their cross product (3.9) points
+    down.
+  </figcaption>
+</figure>
+
+<p>
+  Expression (3.10) used \(C_L = c_L\,S\), so it holds only below the ceiling,
+  while \(S \le 1.4\). To include the ceiling of (3.4), go back to (3.2), which
+  has \(C_L\) still in it, and give it the direction of \(\ww\times\vv\). The
+  direction alone, without the length, is obtained by dividing each vector by
+  its own length first. The length of a vector is the square root of the sum of
+  its squared entries, as for the speed in chapter 2. A vector divided by its
+  length has length 1 and is written with a hat, \(\hat{\ww} =
+  \ww/\lvert\ww\rvert\):
+</p>
+<div class="eq" id="eq-3-12">
+  <div class="m">
+    \[ \mathbf{a}_M =
+    \frac{C_L\,\rho\,A}{2m}\,\lvert\vv\rvert^2\;\bigl(\hat{\ww}\times\hat{\vv}\bigr)
+    \]
+  </div>
+  <span class="no">(3.12)</span>
+</div>
+<p>
+  Here \(C_L\) is the one of (3.4), with the spin ratio (3.3) computed from the
+  lengths of the two vectors, \(S = \lvert\ww\rvert\,r/\lvert\vv\rvert\). Below the ceiling this is the same as (3.10). Put \(C_L =
+  c_L\,\lvert\ww\rvert\,r/\lvert\vv\rvert\) into (3.12) and write each hat as its
+  vector divided by its length:
+</p>
+<div class="eq" id="eq-3-13">
+  <div class="m">
+    \[ \begin{aligned} \mathbf{a}_M &amp;= \frac{c_L\,\lvert\ww\rvert\,r}{\lvert\vv\rvert}\;\frac{\rho\,A}{2m}\,\lvert\vv\rvert^2\;\frac{\ww\times\vv}{\lvert\ww\rvert\,\lvert\vv\rvert} \\[4pt] &amp;= \frac{c_L\,\rho\,A\,r}{2m}\;\ww\times\vv = k_M\,\ww\times\vv \end{aligned} \]
+  </div>
+  <span class="no">(3.13)</span>
+</div>
+<p>
+  The lengths \(\lvert\ww\rvert\) and \(\lvert\vv\rvert\) cancel, and what is
+  left is (3.10). The program uses (3.12) because it covers both cases.
+</p>
+
+<h3><span class="n">3.6</span>Spin wears off</h3>
+<p>
+  The air also rubs on the turning surface and slows the rotation. This is
+  modelled as simply as possible: the faster the ball spins, the faster it loses
+  spin.
+</p>
+<div class="box assume">
+  <span class="lbl">Assumption 3 · Spin decay</span>
+  <div class="eq" id="eq-3-14">
+    <div class="m">
+      \[ \frac{\dd\ww}{\dd t} = -\gamma\,\ww, \qquad \gamma = 0.12\
+      \text{s}^{-1} \]
+    </div>
+    <span class="no">(3.14)</span>
+  </div>
+  <p>
+    Read it as: every second the ball loses 12 % of the spin it has at that
+    moment. The value of \(\gamma\) is an estimate. The axis does not change,
+    only the rate.
+  </p>
+</div>
+<p>
+  Over a flight of 0.4 s the ball keeps about 95 % of its spin, so this is a
+  small effect. It matters for one reason: it makes the spin part of the state.
+  To know what the ball does next we must now know \(\pp\), \(\vv\) and \(\ww\):
+  nine numbers.
+</p>
+
+<h3><span class="n">3.7</span>The complete rule for a ball in the air</h3>
+<p>Gravity from chapter 1, drag from chapter 2, and the two new pieces:</p>
+<div class="eq" id="eq-3-15">
+  <div class="m">
+    \[ \begin{aligned} \frac{\dd\pp}{\dd t} &amp;= \vv \\[4pt] \frac{\dd\vv}{\dd
+    t} &amp;= \gv \;+\;
+    \frac{\rho\,A}{2m}\,\lvert\vv\rvert^2\,\bigl(-C_D\,\hat{\vv} \;+\;
+    C_L\,\hat{\ww}\times\hat{\vv}\bigr) \\[4pt] \frac{\dd\ww}{\dd t} &amp;=
+    -\gamma\,\ww \end{aligned} \]
+  </div>
+  <span class="no">(3.15)</span>
+</div>
+<p>
+  The middle line is Newton's law, \(m\,\dd\vv/\dd t = \mathbf{F}\), divided by
+  the mass, with the three forces written out. Gravity is \(\gv\). The air gives
+  the other two, and they share the factor \(\rho\,A\,\lvert\vv\rvert^2/(2m)\):
+  the air met per second times how hard it is thrown, over the mass of the ball.
+  Drag takes the fraction \(C_D\) of it and points along \(-\hat{\vv}\), against
+  the flight. The Magnus push (3.12) takes the fraction \(C_L\) and points along
+  \(\hat{\ww}\times\hat{\vv}\), across the flight.
+</p>
+<p>
+  The drag term is the \(-k\,\lvert\vv\rvert\,\vv\) of chapter 2, with \(k =
+  C_D\,\rho\,A/(2m)\). Write the hat as the vector divided by its length:
+</p>
+<div class="eq" id="eq-3-16">
+  <div class="m">
+    \[ \frac{\rho\,A}{2m}\,\lvert\vv\rvert^2\,\bigl(-C_D\,\hat{\vv}\bigr) = -\frac{C_D\,\rho\,A}{2m}\,\lvert\vv\rvert^2\,\frac{\vv}{\lvert\vv\rvert} = -k\,\lvert\vv\rvert\,\vv \]
+  </div>
+  <span class="no">(3.16)</span>
+</div>
+<p>
+  The program computes the drag in that last form. It needs no direction of
+  flight, so it also holds for a ball that is not moving, where \(\hat{\vv}\)
+  does not exist. In the program this is the same loop with a few more lines:
+</p>
+<pre>
+from math import pi, sqrt
+
+GRAVITY = 9.81  # g, in m/s²
+AIR_DENSITY = 1.204  # rho, in kg/m³
+BALL_RADIUS = 0.02  # r, in m
+BALL_MASS = 0.0027  # m, in kg
+BALL_AREA = pi * BALL_RADIUS**2  # A, in m²
+DRAG_COEFFICIENT = 0.40  # C_D
+LIFT_SLOPE = 0.25  # c_L of (3.4)
+LIFT_CEILING = 0.35  # C_L,max of (3.4)
+SPIN_DECAY = 0.12  # gamma, in 1/s
+DRAG_CONSTANT = DRAG_COEFFICIENT * AIR_DENSITY * BALL_AREA / (2 * BALL_MASS)
+TABLE_HEIGHT = 0.76  # h_T, in m
+RPM = 2 * pi / 60  # one turn per minute, in rad/s
+
+
+def length(vector):
+    # square root of the sum of squares
+    return sqrt(vector[0] ** 2 + vector[1] ** 2 + vector[2] ** 2)
+
+
+def cross(first, second):
+    # equation (3.8)
+    return [
+        first[1] * second[2] - first[2] * second[1],
+        first[2] * second[0] - first[0] * second[2],
+        first[0] * second[1] - first[1] * second[0],
+    ]
+
+
+dt = 0.001  # the step, in s
+position = [-1.0, 1.18, 0.0]  # p
+velocity = [5.0, 1.0, 0.0]  # v
+spin = [0.0, 0.0, -3000 * RPM]  # omega: topspin, from (3.7)
+time = 0.0
+
+# until the lowest point of the ball reaches the table
+while position[1] - TABLE_HEIGHT - BALL_RADIUS &gt; 0:
+    speed, spin_rate = length(velocity), length(spin)
+
+    # gravity and drag, chapter 2
+    acceleration = [
+        -DRAG_CONSTANT * speed * velocity[0],
+        -GRAVITY - DRAG_CONSTANT * speed * velocity[1],
+        -DRAG_CONSTANT * speed * velocity[2],
+    ]
+
+    if spin_rate &gt; 0:
+        # equations (3.3) and (3.4)
+        spin_ratio = spin_rate * BALL_RADIUS / speed
+        lift_coefficient = min(LIFT_CEILING, LIFT_SLOPE * spin_ratio)
+        # equation (3.12)
+        spin_direction = [spin[axis] / spin_rate for axis in range(3)]
+        flight_direction = [velocity[axis] / speed for axis in range(3)]
+        push_direction = cross(spin_direction, flight_direction)
+        air_factor = AIR_DENSITY * BALL_AREA / (2 * BALL_MASS)
+        push_size = lift_coefficient * air_factor * speed**2
+        for axis in range(3):
+            acceleration[axis] += push_size * push_direction[axis]
+
+    for axis in range(3):
+        position[axis] = position[axis] + velocity[axis] * dt
+        velocity[axis] = velocity[axis] + acceleration[axis] * dt
+        # equation (3.14)
+        spin[axis] = spin[axis] - SPIN_DECAY * spin[axis] * dt
+    time = time + dt
+
+print(time, position[0])</pre>
+<p>
+  The loop stops when the lowest point of the ball reaches the table, which is
+  when \(p_y - h_T - r\) stops being positive. It prints the time of flight and
+  where the ball is along the table.
+</p>
+
+<div class="box example">
+  <span class="lbl"
+    >Worked example 3.1 · The same shot with topspin and with backspin</span
+  >
+  <p>
+    Launch the same shot as in chapters 1 and 2, from \(p_x = -1\) m, lowest
+    point 40 cm above the table, 5 m/s forward and 1 m/s upward, three times:
+    without spin, with 3000 rpm of topspin, and with 3000 rpm of backspin.
+    Everything else is identical.
+  </p>
+  <div class="tbl">
+    <table>
+      <caption>
+        <b>Table 3.1.</b>
+        The same shot with three spins.
+      </caption>
+      <tr>
+        <th>Spin</th>
+        <th>Flight time</th>
+        <th>Lands at</th>
+        <th>Compared with no spin</th>
+      </tr>
+      <tr>
+        <td>none</td>
+        <td>0.411 s</td>
+        <td>0.846 m</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>topspin 3000 rpm</td>
+        <td>0.363 s</td>
+        <td>0.637 m</td>
+        <td>21 cm shorter</td>
+      </tr>
+      <tr>
+        <td>backspin 3000 rpm</td>
+        <td>0.478 s</td>
+        <td>1.125 m</td>
+        <td>28 cm longer</td>
+      </tr>
+    </table>
+  </div>
+  <p>
+    At launch the speed is 5.1 m/s, so from (3.6) the Magnus acceleration is
+    \(0.0014 \times 314 \times 5.1 = 2.2\) m/s²: down for topspin, up for
+    backspin. The column “Flight time” of Table 3.1 shows the effect: topspin
+    pulls the ball onto the table sooner, so it has less time to travel forward,
+    and backspin holds it up longer.
+  </p>
+</div>
+
+<figure>
+  <div class="fig">
+    <svg
+      viewBox="0 0 680 290"
+      role="img"
+      aria-label="Path of the same shot with no spin, topspin and backspin"
+    >
+      <line
+        x1="60"
+        y1="230"
+        x2="650"
+        y2="230"
+        class="s-table"
+        stroke-width="5"
+      />
+      <line
+        x1="337.4"
+        y1="228"
+        x2="337.4"
+        y2="169"
+        class="s-ink"
+        stroke-width="3"
+      />
+      <line
+        x1="60"
+        y1="230"
+        x2="60"
+        y2="24"
+        class="s-ink"
+        marker-end="url(#a-ink)"
+      />
+      <text x="68" y="22">height above the table (m)</text>
+      <text x="650" y="270" text-anchor="end">x (m)</text>
+      <g class="f-mute">
+        <text x="52" y="154" text-anchor="end">0.2</text>
+        <text x="52" y="74" text-anchor="end">0.4</text>
+        <text x="85.2" y="252" text-anchor="middle">−1</text>
+        <text x="211.3" y="252" text-anchor="middle">−0.5</text>
+        <text x="337.4" y="252" text-anchor="middle">0</text>
+        <text x="463.5" y="252" text-anchor="middle">0.5</text>
+        <text x="589.6" y="252" text-anchor="middle">1</text>
+        <text x="346" y="166">net</text>
+      </g>
+      <polyline
+        points="85.2,70.0 91.5,68.0 97.8,66.2 104.1,64.4 110.3,62.8 116.5,61.2 122.7,59.8 128.9,58.5 135.1,57.2 141.3,56.1 147.4,55.0 153.5,54.1 159.6,53.3 165.7,52.5 171.8,51.9 177.9,51.4 183.9,50.9 189.9,50.6 195.9,50.3 201.9,50.2 207.9,50.2 213.9,50.2 219.8,50.4 225.7,50.6 231.6,51.0 237.5,51.4 243.4,52.0 249.3,52.6 255.2,53.3 261.0,54.2 266.8,55.1 272.6,56.1 278.4,57.2 284.2,58.5 289.9,59.8 295.7,61.2 301.4,62.7 307.1,64.3 312.8,65.9 318.5,67.7 324.2,69.6 329.9,71.6 335.5,73.6 341.1,75.8 346.8,78.0 352.4,80.3 357.9,82.8 363.5,85.3 369.1,87.9 374.6,90.6 380.2,93.4 385.7,96.3 391.2,99.3 396.7,102.3 402.1,105.5 407.6,108.7 413.0,112.1 418.5,115.5 423.9,119.0 429.3,122.6 434.7,126.3 440.0,130.1 445.4,133.9 450.7,137.9 456.1,141.9 461.4,146.1 466.7,150.3 472.0,154.6 477.3,159.0 482.5,163.5 487.8,168.0 493.0,172.7 498.2,177.4 503.4,182.2 508.6,187.1 513.8,192.1 519.0,197.2 524.1,202.4 529.3,207.6 534.4,212.9 539.5,218.3 544.6,223.8 549.7,229.4 550.7,230.0"
+        class="s-ink f-none"
+        stroke-width="2"
+      />
+      <polyline
+        points="85.2,70.0 91.5,68.1 97.8,66.2 104.1,64.5 110.3,63.0 116.6,61.5 122.8,60.2 129.0,59.0 135.2,57.9 141.3,56.9 147.5,56.1 153.6,55.4 159.8,54.8 165.9,54.3 172.0,54.0 178.1,53.7 184.1,53.6 190.2,53.6 196.2,53.7 202.2,54.0 208.2,54.4 214.2,54.8 220.2,55.4 226.1,56.1 232.0,57.0 238.0,57.9 243.9,59.0 249.7,60.2 255.6,61.5 261.4,62.9 267.3,64.4 273.1,66.0 278.9,67.8 284.7,69.6 290.4,71.6 296.2,73.7 301.9,75.9 307.6,78.2 313.3,80.6 318.9,83.2 324.6,85.8 330.2,88.6 335.8,91.4 341.4,94.4 347.0,97.5 352.6,100.7 358.1,104.0 363.6,107.4 369.1,110.9 374.6,114.5 380.1,118.3 385.5,122.1 390.9,126.0 396.3,130.1 401.7,134.2 407.1,138.5 412.4,142.9 417.7,147.3 423.0,151.9 428.3,156.6 433.6,161.4 438.8,166.2 444.0,171.2 449.2,176.3 454.4,181.5 459.6,186.8 464.7,192.2 469.8,197.7 474.9,203.3 480.0,209.0 485.0,214.7 490.1,220.6 495.1,226.6 498.1,230.0"
+        class="s-force f-none"
+        stroke-width="2.4"
+      />
+      <polyline
+        points="85.2,70.0 91.5,68.0 97.8,66.1 104.0,64.3 110.3,62.6 116.5,61.0 122.7,59.4 128.9,57.9 135.0,56.5 141.2,55.2 147.3,54.0 153.4,52.8 159.5,51.7 165.5,50.7 171.6,49.8 177.6,49.0 183.6,48.2 189.6,47.6 195.6,47.0 201.6,46.4 207.5,46.0 213.4,45.6 219.3,45.3 225.2,45.1 231.1,45.0 237.0,44.9 242.8,45.0 248.7,45.1 254.5,45.3 260.3,45.5 266.1,45.9 271.9,46.3 277.6,46.8 283.4,47.3 289.1,48.0 294.8,48.7 300.6,49.5 306.3,50.4 311.9,51.3 317.6,52.4 323.3,53.5 328.9,54.7 334.5,55.9 340.1,57.2 345.8,58.6 351.3,60.1 356.9,61.7 362.5,63.3 368.1,65.0 373.6,66.8 379.1,68.7 384.7,70.6 390.2,72.6 395.7,74.7 401.2,76.9 406.6,79.1 412.1,81.4 417.6,83.8 423.0,86.2 428.5,88.7 433.9,91.3 439.3,94.0 444.7,96.8 450.1,99.6 455.5,102.5 460.9,105.4 466.2,108.5 471.6,111.6 476.9,114.8 482.3,118.0 487.6,121.3 492.9,124.7 498.2,128.2 503.5,131.7 508.8,135.3 514.1,139.0 519.4,142.8 524.7,146.6 529.9,150.5 535.2,154.5 540.4,158.5 545.7,162.6 550.9,166.8 556.1,171.0 561.3,175.3 566.5,179.7 571.7,184.2 576.9,188.7 582.1,193.3 587.2,197.9 592.4,202.7 597.6,207.5 602.7,212.3 607.9,217.3 613.0,222.3 618.1,227.3 621.2,230.0"
+        class="s-acc f-none"
+        stroke-width="2.4"
+      />
+      <line
+        x1="92"
+        y1="196"
+        x2="116"
+        y2="196"
+        class="s-acc"
+        stroke-width="2.4"
+      />
+      <text x="122" y="200">backspin</text>
+      <line x1="92" y1="176" x2="116" y2="176" class="s-ink" stroke-width="2" />
+      <text x="122" y="180">no spin</text>
+      <line
+        x1="92"
+        y1="216"
+        x2="116"
+        y2="216"
+        class="s-force"
+        stroke-width="2.4"
+      />
+      <text x="122" y="220">topspin</text>
+    </svg>
+  </div>
+  <figcaption>
+    <b>Figure 3.4.</b> The three shots of Example 3.1. They leave with the same
+    position and velocity and differ only in spin.
+  </figcaption>
+</figure>
+
+<div class="box result">
+  <span class="lbl">Where chapter 3 leaves us</span>
+  <p>
+    A spinning ball throws the air sideways and is pushed the opposite way. The
+    push is perpendicular to both the spin axis and the velocity, which is what
+    the cross product \(\ww\times\vv\) gives, and below the ceiling its size is
+    \(k_M\,\omega\,v\) with \(k_M = 0.0014\) (3.10). The spin itself slowly
+    wears off (3.14). The state of the ball is now position, velocity and spin,
+    and (3.15) is the complete rule for its flight.
+  </p>
+</div>
