@@ -1,0 +1,29 @@
+# Both players loop, forehand to forehand, along the diagonal.
+name = "top vs top"
+
+# The side player 1 hits the first ball from: "forehand" or "backhand".
+opens_from = "forehand"
+
+# The shots played once, before the cycle starts. None here.
+opening = []
+
+# The strokes this drill uses.
+#   pace:    average horizontal speed of the ball on its way over, m/s
+#   topspin: spin the ball leaves with, rpm. Negative is backspin.
+[strokes.loop]
+pace = 6.5
+topspin = 4500
+
+# One entry per shot, in order, repeated without end. The players alternate,
+# and player 1 hits the first shot of the rally.
+#   to:    where the shot lands: the receiver's "forehand", "backhand" or "middle"
+#   depth: how far from the net it lands, m. Each half of the table is 1.37 m long
+[[cycle]]
+stroke = "loop"
+to = "forehand"
+depth = 0.75
+
+[[cycle]]
+stroke = "loop"
+to = "forehand"
+depth = 0.75

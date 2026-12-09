@@ -1,0 +1,70 @@
+# Forehand diagonal. After an opening drive the players repeat five shots:
+# drive, cut, cut, loop, block. Five is odd, so every time round the player who
+# looped is the one who cuts first, and both loop and cut in turn.
+#
+#   drive: topspin against a ball that arrives with topspin or with no spin
+#   chop:  a cut, backspin against a ball that arrives with topspin
+#   push:  a cut, backspin against a ball that arrives with backspin
+#   loop:  heavy topspin against a ball that arrives with backspin
+#   block: sending a looped ball back with a short stroke
+name = "drive, cut, cut, loop, block"
+
+# The side player 1 hits the first ball from: "forehand" or "backhand".
+opens_from = "forehand"
+
+#   pace:    average horizontal speed of the ball on its way over, m/s
+#   topspin: spin the ball leaves with, rpm. Negative is backspin.
+[strokes.drive]
+pace = 7.5
+topspin = 4000
+
+[strokes.chop]
+pace = 5.5
+topspin = -3000
+
+[strokes.push]
+pace = 4.5
+topspin = -2000
+
+[strokes.loop]
+pace = 8.0
+topspin = 6500
+
+[strokes.block]
+pace = 6.0
+topspin = 2000
+
+# The shots played once, before the cycle starts. The players alternate, and
+# player 1 hits the first shot of the rally.
+#   to:    where the shot lands: the receiver's "forehand", "backhand" or "middle"
+#   depth: how far from the net it lands, m. Each half of the table is 1.37 m long
+[[opening]]  # player 1
+stroke = "drive"
+to = "forehand"
+depth = 0.75
+
+# One entry per shot, in order, repeated without end.
+[[cycle]]  # first time round: player 2
+stroke = "drive"
+to = "forehand"
+depth = 0.75
+
+[[cycle]]  # player 1
+stroke = "chop"
+to = "forehand"
+depth = 0.75
+
+[[cycle]]  # player 2: long, so that it can be looped
+stroke = "push"
+to = "forehand"
+depth = 1.10
+
+[[cycle]]  # player 1
+stroke = "loop"
+to = "forehand"
+depth = 0.75
+
+[[cycle]]  # player 2; the next drive is hit by player 1
+stroke = "block"
+to = "forehand"
+depth = 0.75

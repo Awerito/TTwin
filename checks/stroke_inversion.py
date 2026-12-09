@@ -5,7 +5,7 @@ import numpy as np
 import tt_physics as tt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "viewer"))
-from player import BALL, RADIUS, WORLD, stroke, topspin_for
+from player import BALL, RADIUS, WORLD, spin_for, stroke
 
 # usage: python checks/stroke_inversion.py
 # Asks player.stroke for the paddle that turns an arriving ball into a wanted
@@ -20,7 +20,8 @@ cases = [
 for name, velocity_in, spin_in, velocity_out in cases:
     velocity_in, spin_in = np.array(velocity_in), np.array(spin_in)
     velocity_out = np.array(velocity_out)
-    result = stroke(velocity_in, spin_in, velocity_out, topspin_for(velocity_out))
+    wanted_spin = spin_for(velocity_out, 250.0, 0.0)
+    result = stroke(velocity_in, spin_in, velocity_out, wanted_spin)
     if result is None:
         print(f"{name:40s} no gripping stroke")
         continue

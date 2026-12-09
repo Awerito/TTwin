@@ -6,17 +6,19 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "viewer"))
 import simulate
+from drill import load_drill
 
-# usage: python checks/rally.py
-# Runs the rally of the viewer without a window for 60 s at several frame
-# rates and prints how many paddle hits it had, how many rallies were lost and
+
+# usage: python checks/rally.py <drill file>
+# Runs a drill without a window for 60 s at several frame rates and prints how many paddle hits it had, how many rallies were lost and
 # where the ball landed on each side.
 SECONDS = 60.0
+DRILL = load_drill(sys.argv[1])
 
 
 def run(frame, jitter):
     random.seed(3)
-    rally = simulate.Rally()
+    rally = simulate.Rally(DRILL)
     landings = {-1: [], +1: []}
     elapsed = 0.0
     while elapsed < SECONDS:
@@ -40,6 +42,7 @@ def spread(points):
     )
 
 
+print(DRILL.name)
 runs = [
     ("30 fps", 1 / 30, False),
     ("60 fps", 1 / 60, False),

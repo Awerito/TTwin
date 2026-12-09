@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Real-time table tennis rally viewer (raylib).
 
-Two players exchange topspin shots along the diagonal. Neither follows a
-script: each time the ball leaves a paddle, the other player predicts where it
-will arrive and works out the stroke that sends it back to the far corner
-(see player.py). The engine resolves every flight, bounce and hit.
+Two players play the drill written in a TOML file (see viewer/drills/). Neither
+follows a script of positions: each time the ball leaves a paddle, the other
+player predicts where it will arrive and works out the stroke the drill asks
+for (see player.py). The engine resolves every flight, bounce and hit.
 
 Views: 3D (free orbital camera) + side (x-y) + top (x-z). Resizable window.
+The window opens paused.
+
+Keys: space pauses and resumes, down and up halve and double the speed,
+right advances one frame while paused, R starts the drill again.
 
 Usage:
-    python viewer/simulate.py            # interactive real-time window
-    python viewer/simulate.py shot.png   # render ~3.5 s headless, save a frame
+    python viewer/simulate.py viewer/drills/top-vs-top.toml            # window
+    python viewer/simulate.py viewer/drills/top-vs-top.toml shot.png   # a frame
 """
 
 import math
@@ -22,6 +26,9 @@ import pyray as rl
 
 import tt_physics as tt
 
+from drill import load_drill
+
+
 from player import (
     BALL,
     HIT_PLANE,
@@ -29,15 +36,20 @@ from player import (
     TABLE_HEIGHT,
     WORLD,
     fly,
+    plan_serve,
     plan_stroke,
     predict_arrival,
 )
 
 # --- the rally --------------------------------------------------------------
-# Where each player aims, (x, z) in metres. Player -1 stands at negative x.
-TARGETS = {-1: (0.75, -0.30), +1: (-0.75, 0.30)}
+# Player -1 stands at negative x and player +1 at positive x. Both are
+# right-handed, so the forehand side of player -1 is +z and that of +1 is -z.
+LANDING_WIDTH = 0.30  # m from the centre line to a forehand or backhand spot
+ACROSS = {"forehand": -1, "middle": 0, "backhand": +1}
+
 # The ball that starts a rally is tossed up in front of player -1.
-FEED_FROM = np.array([-HIT_PLANE, TABLE_HEIGHT + 0.25, 0.50])
+FEED_HEIGHT = TABLE_HEIGHT + 0.25
+FEED_ACROSS = 0.50  # m from the centre line to where the first ball is tossed
 FEED_VELOCITY = np.array([0.0, 2.0, 0.0])
 FEED_TIME = 0.35  # s between the toss and the stroke
 SWING_LEAD = 0.10  # s the paddle travels before contact
@@ -82,7 +94,8 @@ def _rodrigues(v, axis, angle):
 class Rally:
     """Two players who each decide their stroke from the ball they receive."""
 
-    def __init__(self):
+    def __init__(self, drill):
+        self.drill = drill
         self.sim = tt.Simulation(BALL, WORLD)
         self.paddle = {}
         self.waiting = {}
@@ -99,14 +112,28 @@ class Rally:
         self._feed()
 
     def _feed(self):
-        self.sim.set_ball_state(_t3(FEED_FROM), _t3(FEED_VELOCITY), _t3(STILL))
+        # player 1 is at negative x, so his forehand side is +z
+        across = -ACROSS[self.drill.opens_from] * FEED_ACROSS
+        toss = np.array([-HIT_PLANE, FEED_HEIGHT, across])
+        self.sim.set_ball_state(_t3(toss), _t3(FEED_VELOCITY), _t3(STILL))
         self.swing = {-1: None, +1: None}
+        self.shot_number = 0  # which shot of the drill is hit next
+        self.serve_in_flight = False  # a serve is on its way to its first bounce
         self.handed_over = {-1: None, +1: None}
-        self._plan(-1, FEED_TIME, *fly(FEED_FROM, FEED_VELOCITY, STILL, FEED_TIME))
+        self._plan(-1, FEED_TIME, *fly(toss, FEED_VELOCITY, STILL, FEED_TIME))
 
     def _plan(self, side, delay, contact, velocity, spin):
         """Schedule the stroke of `side` for a ball arriving after `delay`."""
-        planned = plan_stroke(contact, velocity, spin, TARGETS[side])
+        shot = self.drill.shot(self.shot_number)
+        receiver = -side
+        landing = (
+            receiver * shot.depth,
+            receiver * ACROSS[shot.to] * LANDING_WIDTH,
+        )
+        plan = plan_serve if shot.serve else plan_stroke
+        planned = plan(
+            contact, velocity, spin, landing, shot.pace, shot.topspin, shot.sidespin
+        )
         if planned is None:
             self.swing[side] = None
             return
@@ -179,7 +206,13 @@ class Rally:
 
         if "hit_paddle" in events:
             self.hits += 1
-            # the ball now flies away from whoever hit it, towards the receiver
+            self.serve_in_flight = self.drill.shot(self.shot_number).serve
+            self.shot_number += 1
+        # The receiver reads the ball when it leaves the paddle, or, for a
+        # serve, when it leaves the server's half of the table.
+        served = self.serve_in_flight and "bounce_table" in events
+        if served or ("hit_paddle" in events and not self.serve_in_flight):
+            self.serve_in_flight = False
             receiver = +1 if velocity[0] > 0 else -1
             arrival = predict_arrival(position, velocity, spin, receiver)
             if arrival is None:
@@ -352,13 +385,13 @@ def draw_top(panel, proj, dims, rally):
     rl.draw_text("top  (x-z)", px + 14, py + 12, 18, C_TEXT)
 
 
-def draw_hud(panel_3d, rally):
+def draw_hud(panel_3d, rally, paused, speed_factor):
     px = panel_3d[0] + 16
     vel = np.array(rally.sim.ball_velocity())
     spin = np.array(rally.sim.ball_spin())
     speed = float(np.linalg.norm(vel))
     rpm = float(np.linalg.norm(spin)) * 60.0 / (2.0 * math.pi)
-    rl.draw_rectangle(px, 14, 360, 152, rl.Color(0, 0, 0, 160))
+    rl.draw_rectangle(px, 14, 360, 206, rl.Color(0, 0, 0, 160))
     rl.draw_text(
         f"hits: {rally.hits}   misses: {rally.misses}", px + 14, 24, 22, C_TEXT
     )
@@ -372,10 +405,18 @@ def draw_hud(panel_3d, rally):
         18,
         C_SPIN,
     )
+    shot = rally.drill.shot(rally.shot_number)
+    hitter = 1 + rally.shot_number % 2
+    rl.draw_text(
+        f"next: player {hitter} {shot.stroke} to {shot.to}", px + 14, 160, 18, C_TEXT
+    )
+    state = "paused" if paused else "playing"
+    rl.draw_text(f"{state}   speed: x{speed_factor:g}", px + 14, 186, 18, C_TEXT)
     sw = rl.get_screen_width()
     rl.draw_fps(sw - 100, 16)
     rl.draw_text(
-        "right-drag: orbit   wheel: zoom   .   resizable window",
+        "space: pause   down/up: speed   right: one frame   R: restart"
+        "   .   right-drag: orbit   wheel: zoom",
         px + 14,
         rl.get_screen_height() - 28,
         16,
@@ -393,14 +434,15 @@ def layout(sw, sh):
 
 
 def main():
-    screenshot = sys.argv[1] if len(sys.argv) > 1 else None
+    drill = load_drill(sys.argv[1])
+    screenshot = sys.argv[2] if len(sys.argv) > 2 else None
 
     dims = WORLD.table_dimensions()
-    rally = Rally()
+    rally = Rally(drill)
 
     flags = rl.FLAG_VSYNC_HINT | rl.FLAG_MSAA_4X_HINT | rl.FLAG_WINDOW_RESIZABLE
     rl.set_config_flags(flags)
-    rl.init_window(1600, 900, "ttsim - topspin rally")
+    rl.init_window(1600, 900, f"ttsim - {drill.name}")
     rl.set_target_fps(120)
     if not screenshot:
         rl.maximize_window()
@@ -409,7 +451,17 @@ def main():
     rt_size = (0, 0)
     rt = None
     frame = 0
+    paused = not screenshot
+    speed_factor = 1.0
     while not rl.window_should_close():
+        if rl.is_key_pressed(rl.KEY_SPACE):
+            paused = not paused
+        if rl.is_key_pressed(rl.KEY_DOWN):
+            speed_factor = max(speed_factor / 2, 1 / 16)
+        if rl.is_key_pressed(rl.KEY_UP):
+            speed_factor = min(speed_factor * 2, 1.0)
+        if rl.is_key_pressed(rl.KEY_R):
+            rally = Rally(drill)
         sw, sh = rl.get_screen_width(), rl.get_screen_height()
         panel_side, panel_top, panel_3d = layout(sw, sh)
         if (panel_3d[2], panel_3d[3]) != rt_size:
@@ -420,8 +472,11 @@ def main():
         side_proj = make_proj(panel_side, -2.7, 2.7, 0.0, 1.8)
         top_proj = make_proj(panel_top, -2.7, 2.7, -1.0, 1.0)
 
-        dt = 1 / 120 if screenshot else rl.get_frame_time()
-        rally.advance(dt)
+        dt = 1 / 120 if screenshot else rl.get_frame_time() * speed_factor
+        if not paused:
+            rally.advance(dt)
+        elif rl.is_key_pressed(rl.KEY_RIGHT):
+            rally.advance(1 / 120 * speed_factor)
         cam.update()
 
         draw_3d(rt, cam.camera(), dims, rally)
@@ -435,7 +490,7 @@ def main():
         )
         draw_side(panel_side, side_proj, dims, rally)
         draw_top(panel_top, top_proj, dims, rally)
-        draw_hud(panel_3d, rally)
+        draw_hud(panel_3d, rally, paused, speed_factor)
         rl.end_drawing()
 
         frame += 1

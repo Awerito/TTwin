@@ -1,0 +1,61 @@
+# Player 1 serves short with sidespin, player 2 pushes it long, player 1 loops
+# it, and then both drive forehand to forehand.
+name = "serve, push, loop, drive vs drive"
+
+# The side player 1 hits the first ball from: "forehand" or "backhand".
+opens_from = "backhand"
+
+# The strokes this drill uses.
+#   pace:     average horizontal speed of the ball on its way over, m/s.
+#             For a serve, the horizontal speed it leaves the paddle with
+#   topspin:  spin the ball leaves with, rpm. Negative is backspin
+#   sidespin: spin about the vertical axis, rpm. Positive turns left seen
+#             from above. Left out, it is zero
+[strokes.serve]
+pace = 4.0
+topspin = 0
+sidespin = 3000
+
+[strokes.push]
+pace = 4.5
+topspin = -2000
+
+[strokes.loop]
+pace = 8.0
+topspin = 6500
+
+[strokes.drive]
+pace = 7.5
+topspin = 4000
+
+# The shots played once, before the cycle starts. The players alternate, and
+# player 1 hits the first one.
+#   to:    where the shot lands: the receiver's "forehand", "backhand" or "middle"
+#   depth: how far from the net it lands, m. Each half of the table is 1.37 m long
+#   serve: true for a shot that bounces on the server's half first
+[[opening]]
+stroke = "serve"
+to = "middle"
+depth = 0.40
+serve = true
+
+[[opening]]
+stroke = "push"
+to = "forehand"
+depth = 1.15
+
+[[opening]]
+stroke = "loop"
+to = "forehand"
+depth = 0.90
+
+# One entry per shot, in order, repeated without end.
+[[cycle]]
+stroke = "drive"
+to = "forehand"
+depth = 0.75
+
+[[cycle]]
+stroke = "drive"
+to = "forehand"
+depth = 0.75

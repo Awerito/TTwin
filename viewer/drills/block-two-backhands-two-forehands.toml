@@ -1,0 +1,63 @@
+# Player 1 blocks from the backhand corner, two balls to the backhand of
+# player 2 and two to the forehand. Player 2 loops every ball, two backhands
+# and two forehands, to the backhand of player 1.
+name = "block, 2 backhands 2 forehands"
+
+opens_from = "backhand"
+
+# The shots played once, before the cycle starts. None here.
+opening = []
+
+#   pace:    average horizontal speed of the ball on its way over, m/s
+#   topspin: spin the ball leaves with, rpm. Negative is backspin.
+[strokes.block]
+pace = 5.0
+topspin = 0
+
+[strokes.loop]
+pace = 6.5
+topspin = 2400
+
+# One entry per shot, in order, repeated without end. The players alternate,
+# and player 1 hits the first shot of the rally.
+#   to:    where the shot lands: the receiver's "forehand", "backhand" or "middle"
+#   depth: how far from the net it lands, m. Each half of the table is 1.37 m long
+[[cycle]]  # player 1
+stroke = "block"
+to = "backhand"
+depth = 0.75
+
+[[cycle]]  # player 2, backhand
+stroke = "loop"
+to = "backhand"
+depth = 0.75
+
+[[cycle]]  # player 1
+stroke = "block"
+to = "backhand"
+depth = 0.75
+
+[[cycle]]  # player 2, backhand
+stroke = "loop"
+to = "backhand"
+depth = 0.75
+
+[[cycle]]  # player 1
+stroke = "block"
+to = "forehand"
+depth = 0.75
+
+[[cycle]]  # player 2, forehand
+stroke = "loop"
+to = "backhand"
+depth = 0.75
+
+[[cycle]]  # player 1
+stroke = "block"
+to = "forehand"
+depth = 0.75
+
+[[cycle]]  # player 2, forehand
+stroke = "loop"
+to = "backhand"
+depth = 0.75
