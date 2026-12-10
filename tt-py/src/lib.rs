@@ -5,12 +5,16 @@
 //! Rust `Vec3` stays inside the core — this conversion is the one unavoidable
 //! seam between the two languages.
 
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
 use pyo3::prelude::*;
 
 use tt_core::ball::{spin as core_spin, BallSpec as CoreBallSpec, BallState};
 use tt_core::integrator::rk4_step;
 use tt_core::paddle::Paddle;
-use tt_core::simulation::{Event, Simulation as CoreSim};
+use tt_core::simulation::{Event, Sample as CoreSample, Simulation as CoreSim};
 use tt_core::vector::Vec3;
 use tt_core::world::World as CoreWorld;
 
@@ -173,10 +177,75 @@ impl Sample {
     }
 }
 
+/// What the simulation and its clock thread share.
+struct Shared {
+    sim: CoreSim,
+    /// Collisions not yet taken by `take_events`, oldest first.
+    events: Vec<CoreSample>,
+    /// Simulated seconds per real second.
+    speed: f64,
+    paused: bool,
+    /// Cleared to stop the clock thread.
+    running: bool,
+}
+
+fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
+    shared.lock().expect("the clock thread never panics while holding the lock")
+}
+
+fn to_sample(s: CoreSample) -> Sample {
+    Sample {
+        t: s.t,
+        pos: from_vec3(s.state.pos),
+        vel: from_vec3(s.state.vel),
+        spin: from_vec3(s.state.spin),
+        event: event_name(s.event),
+    }
+}
+
+/// How often the clock thread wakes to advance the simulation. Each wake
+/// advances by the real time that passed, so this sets only how fresh the
+/// state is when read, not the physics, which always steps at 1 ms.
+const CLOCK_TICK: Duration = Duration::from_micros(500);
+
+/// Advance the simulation with real time until `running` is cleared.
+fn run_clock(shared: Arc<Mutex<Shared>>) {
+    let mut last = Instant::now();
+    loop {
+        thread::sleep(CLOCK_TICK);
+        let now = Instant::now();
+        let real = (now - last).as_secs_f64();
+        last = now;
+        let mut guard = lock(&shared);
+        if !guard.running {
+            return;
+        }
+        if !guard.paused {
+            let dt = real * guard.speed;
+            let events = guard.sim.step(dt);
+            guard.events.extend(events);
+        }
+    }
+}
+
 /// A table tennis ball-flight simulation.
+///
+/// It advances either by `step`, or by itself in real time on its own thread
+/// once `start_clock` is called. Either way every collision, with its exact
+/// time and the ball's state right after it, waits in `take_events`.
 #[pyclass]
 struct Simulation {
-    inner: CoreSim,
+    shared: Arc<Mutex<Shared>>,
+    clock: Option<JoinHandle<()>>,
+}
+
+impl Drop for Simulation {
+    fn drop(&mut self) {
+        lock(&self.shared).running = false;
+        if let Some(handle) = self.clock.take() {
+            let _ = handle.join();
+        }
+    }
 }
 
 #[pymethods]
@@ -184,21 +253,34 @@ impl Simulation {
     #[new]
     fn new(ball: BallSpec, world: World) -> Self {
         Simulation {
-            inner: CoreSim::new(ball.inner, world.inner),
+            shared: Arc::new(Mutex::new(Shared {
+                sim: CoreSim::new(ball.inner, world.inner),
+                events: Vec::new(),
+                speed: 1.0,
+                paused: false,
+                running: true,
+            })),
+            clock: None,
         }
     }
 
-    /// Set the launch state. `pos`, `vel`, `spin` are each `(x, y, z)`
-    /// tuples; build `spin` with `topspin()` / `backspin()` / `sidespin_*()`.
+    /// Set the launch state and reset the clock to zero. `pos`, `vel`, `spin`
+    /// are each `(x, y, z)` tuples; build `spin` with `topspin()` /
+    /// `backspin()` / `sidespin_*()`. Scheduled paddle poses and collisions
+    /// not yet taken belong to the old ball and are dropped.
     fn set_ball_state(&mut self, pos: Vec3Tuple, vel: Vec3Tuple, spin: Vec3Tuple) {
-        self.inner
+        let mut guard = lock(&self.shared);
+        guard
+            .sim
             .set_ball_state(to_vec3(pos), to_vec3(vel), to_vec3(spin));
+        guard.events.clear();
     }
 
     /// Register a paddle — a hitting face at `pos` with unit `normal`.
     /// Returns its index, which `set_paddle` takes to move it.
     fn add_paddle(&mut self, pos: Vec3Tuple, normal: Vec3Tuple) -> usize {
-        self.inner
+        lock(&self.shared)
+            .sim
             .add_paddle(Paddle::new(to_vec3(pos), to_vec3(normal)))
     }
 
@@ -210,60 +292,102 @@ impl Simulation {
         normal: Vec3Tuple,
         vel: Vec3Tuple,
     ) {
-        self.inner
+        lock(&self.shared)
+            .sim
             .set_paddle(index, to_vec3(pos), to_vec3(normal), to_vec3(vel));
+    }
+
+    /// Set a paddle's pose and swing velocity at simulation time `at`. The
+    /// engine applies it at that exact time, whenever Python gets to run.
+    fn schedule_paddle(
+        &mut self,
+        index: usize,
+        at: f64,
+        pos: Vec3Tuple,
+        normal: Vec3Tuple,
+        vel: Vec3Tuple,
+    ) {
+        lock(&self.shared).sim.schedule_paddle(
+            index,
+            at,
+            to_vec3(pos),
+            to_vec3(normal),
+            to_vec3(vel),
+        );
     }
 
     /// Run for `duration` seconds. Returns the trajectory as a list of
     /// `Sample`, taken every `sample_dt` seconds plus one at each collision.
     /// The loop releases the GIL, so other Python threads keep running.
     fn simulate(&mut self, py: Python<'_>, duration: f64, sample_dt: f64) -> Vec<Sample> {
-        let raw = py.allow_threads(|| self.inner.simulate(duration, sample_dt));
-        raw.into_iter()
-            .map(|s| Sample {
-                t: s.t,
-                pos: from_vec3(s.state.pos),
-                vel: from_vec3(s.state.vel),
-                spin: from_vec3(s.state.spin),
-                event: event_name(s.event),
-            })
-            .collect()
+        let shared = self.shared.clone();
+        let raw = py.allow_threads(|| lock(&shared).sim.simulate(duration, sample_dt));
+        raw.into_iter().map(to_sample).collect()
     }
 
-    /// Advance the live simulation by `dt` seconds (real-time stepping).
-    /// Returns the names of any collisions that occurred during the step.
+    /// Advance by `dt` seconds. Returns the names of any collisions during
+    /// the step; the collisions themselves also wait in `take_events`. Not
+    /// for use while the clock runs unpaused.
     fn step(&mut self, dt: f64) -> Vec<String> {
-        self.inner
-            .step(dt)
-            .into_iter()
-            .map(|e| event_name(Some(e)).expect("event always has a name"))
-            .collect()
+        let mut guard = lock(&self.shared);
+        let events = guard.sim.step(dt);
+        let names = events
+            .iter()
+            .map(|e| event_name(e.event).expect("a collision always has an event"))
+            .collect();
+        guard.events.extend(events);
+        names
+    }
+
+    /// Start advancing in real time on a thread of its own.
+    fn start_clock(&mut self) {
+        if self.clock.is_none() {
+            let shared = self.shared.clone();
+            self.clock = Some(thread::spawn(move || run_clock(shared)));
+        }
+    }
+
+    /// Stop or restart the clock without losing its place.
+    fn set_paused(&mut self, paused: bool) {
+        lock(&self.shared).paused = paused;
+    }
+
+    /// Simulated seconds per real second; 1 is real time.
+    fn set_speed(&mut self, speed: f64) {
+        lock(&self.shared).speed = speed;
+    }
+
+    /// The collisions since the last call, oldest first, each with its exact
+    /// time and the ball's state right after it.
+    fn take_events(&mut self) -> Vec<Sample> {
+        let events = std::mem::take(&mut lock(&self.shared).events);
+        events.into_iter().map(to_sample).collect()
     }
 
     /// Current ball position (x, y, z).
     fn ball_position(&self) -> Vec3Tuple {
-        from_vec3(self.inner.state().pos)
+        from_vec3(lock(&self.shared).sim.state().pos)
     }
 
     /// Current ball velocity (x, y, z) in m/s.
     fn ball_velocity(&self) -> Vec3Tuple {
-        from_vec3(self.inner.state().vel)
+        from_vec3(lock(&self.shared).sim.state().vel)
     }
 
     /// Current ball spin (x, y, z) in rad/s.
     fn ball_spin(&self) -> Vec3Tuple {
-        from_vec3(self.inner.state().spin)
+        from_vec3(lock(&self.shared).sim.state().spin)
     }
 
     /// Current simulation time in seconds.
     #[getter]
     fn time(&self) -> f64 {
-        self.inner.time()
+        lock(&self.shared).sim.time()
     }
 
     /// Whether the ball has come to rest on a surface.
     fn settled(&self) -> bool {
-        self.inner.settled()
+        lock(&self.shared).sim.settled()
     }
 }
 

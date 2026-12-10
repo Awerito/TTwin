@@ -14,8 +14,12 @@ use crate::paddle::Paddle;
 use crate::vector::Vec3;
 use crate::world::World;
 
-/// Internal integration step. RK4 at 1 ms is well within accuracy for a
-/// table tennis trajectory; collision times are refined far finer by bisection.
+/// Internal integration step. The net sets it: a contact is found when the
+/// gap to a surface changes sign inside a step, and the net is a plane, so a
+/// ball that moves more than its diameter (4 cm) in one step can cross it
+/// unseen. 1 ms keeps that from happening below 40 m/s. RK4 at this step is
+/// accurate to about 1e-11 m over a flight; contact times are refined by
+/// bisection.
 const INTERNAL_DT: f64 = 1e-3;
 
 /// Speed below which a ball resting on a surface is treated as stopped.
@@ -52,12 +56,24 @@ pub struct Sample {
     pub event: Option<Event>,
 }
 
+/// A paddle pose to take effect at a given simulation time.
+#[derive(Debug, Clone, Copy)]
+struct Scheduled {
+    at: f64,
+    index: usize,
+    pos: Vec3,
+    normal: Vec3,
+    vel: Vec3,
+}
+
 /// A table tennis ball-flight simulation.
 pub struct Simulation {
     ball: BallSpec,
     world: World,
     state: BallState,
     paddles: Vec<Paddle>,
+    /// Paddle poses waiting for their time, earliest first.
+    scheduled: Vec<Scheduled>,
     time: f64,
 }
 
@@ -70,14 +86,17 @@ impl Simulation {
             world,
             state: BallState::new(Vec3::ZERO, Vec3::ZERO, Vec3::ZERO),
             paddles: Vec::new(),
+            scheduled: Vec::new(),
             time: 0.0,
         }
     }
 
-    /// Set the ball's launch state and reset the clock to zero.
+    /// Set the ball's launch state and reset the clock to zero. Scheduled
+    /// paddle poses belong to the old clock and are dropped.
     pub fn set_ball_state(&mut self, pos: Vec3, vel: Vec3, spin: Vec3) {
         self.state = BallState::new(pos, vel, spin);
         self.time = 0.0;
+        self.scheduled.clear();
     }
 
     pub fn ball(&self) -> &BallSpec {
@@ -106,9 +125,41 @@ impl Simulation {
         }
     }
 
+    /// Set a paddle's pose and swing velocity at simulation time `at`, exactly:
+    /// the step is split there. A time already past takes effect at once, with
+    /// the pose carried forward along `vel` to the current time.
+    pub fn schedule_paddle(&mut self, index: usize, at: f64, pos: Vec3, normal: Vec3, vel: Vec3) {
+        let entry = Scheduled { at, index, pos, normal, vel };
+        let slot = self.scheduled.partition_point(|s| s.at <= at);
+        self.scheduled.insert(slot, entry);
+        self.apply_scheduled();
+    }
+
     /// The registered paddles.
     pub fn paddles(&self) -> &[Paddle] {
         &self.paddles
+    }
+
+    /// Apply every scheduled pose whose time has come.
+    fn apply_scheduled(&mut self) {
+        while let Some(&next) = self.scheduled.first() {
+            if next.at > self.time + 1e-12 {
+                break;
+            }
+            self.scheduled.remove(0);
+            let late = (self.time - next.at).max(0.0);
+            self.set_paddle(next.index, next.pos + next.vel * late, next.normal, next.vel);
+        }
+    }
+
+    /// The next stretch to integrate on the way to `end`: at most one
+    /// internal step, and never past the next scheduled pose.
+    fn next_chunk(&self, end: f64) -> f64 {
+        let mut chunk = INTERNAL_DT.min(end - self.time);
+        if let Some(next) = self.scheduled.first() {
+            chunk = chunk.min(next.at - self.time);
+        }
+        chunk
     }
 
     /// Run the simulation for `duration` seconds, returning the trajectory
@@ -127,12 +178,13 @@ impl Simulation {
         let mut next_sample = start + sample_dt;
 
         while self.time < end - 1e-12 {
-            let step = INTERNAL_DT.min(end - self.time);
+            let step = self.next_chunk(end);
 
             // Advance one internal step, resolving every collision inside it.
             for (t, state, event) in self.advance(step) {
                 samples.push(Sample { t, state, event: Some(event) });
             }
+            self.apply_scheduled();
 
             // Periodic sample.
             if self.time >= next_sample {
@@ -155,22 +207,22 @@ impl Simulation {
         samples
     }
 
-    /// Advance the live simulation by `dt` seconds, resolving collisions.
-    /// Returns the collision events that occurred during the step.
+    /// Advance the simulation by `dt` seconds, resolving collisions.
+    /// Returns each collision with its exact time and the state right after.
     ///
-    /// This is the real-time entry point: a viewer calls it once per frame.
     /// It shares `advance` with `simulate`, so there is one physics path.
-    pub fn step(&mut self, dt: f64) -> Vec<Event> {
+    pub fn step(&mut self, dt: f64) -> Vec<Sample> {
         let mut events = Vec::new();
         let target = self.time + dt;
         // Sub-step at the internal dt, so collision detection never sees a
         // window large enough for a fast ball to tunnel through a thin
         // surface (the net). This matches the path `simulate` takes.
         while self.time < target - 1e-12 {
-            let chunk = INTERNAL_DT.min(target - self.time);
-            for (_, _, ev) in self.advance(chunk) {
-                events.push(ev);
+            let chunk = self.next_chunk(target);
+            for (t, state, event) in self.advance(chunk) {
+                events.push(Sample { t, state, event: Some(event) });
             }
+            self.apply_scheduled();
         }
         events
     }

@@ -54,6 +54,9 @@ FEED_VELOCITY = np.array([0.0, 2.0, 0.0])
 FEED_TIME = 0.35  # s between the toss and the stroke
 SWING_LEAD = 0.10  # s the paddle travels before contact
 SWING_FOLLOW = 0.05  # s it keeps going after contact
+# s before a swing starts from which only the engine moves that paddle. Longer
+# than a frame, so a pose Python sets never lands on top of the swing's start
+HANDOVER_MARGIN = 0.05
 RECOVERY_TIME = 0.25  # s to return to the ready position after a stroke
 # Where a player holds the paddle between strokes, and which way it faces.
 READY_AT = {
@@ -92,7 +95,12 @@ def _rodrigues(v, axis, angle):
 
 
 class Rally:
-    """Two players who each decide their stroke from the ball they receive."""
+    """Two players who each decide their stroke from the ball they receive.
+
+    The engine keeps the time. Each stroke is handed to it in advance, as the
+    paddle pose at the start and at the end of the swing, and the engine
+    applies them at their exact times. The players read every collision from
+    the engine's queue, with the time and the ball's state at that instant."""
 
     def __init__(self, drill):
         self.drill = drill
@@ -115,15 +123,17 @@ class Rally:
         # player 1 is at negative x, so his forehand side is +z
         across = -ACROSS[self.drill.opens_from] * FEED_ACROSS
         toss = np.array([-HIT_PLANE, FEED_HEIGHT, across])
+        # The engine's clock restarts at zero with the new ball
         self.sim.set_ball_state(_t3(toss), _t3(FEED_VELOCITY), _t3(STILL))
+        self.now = 0.0
         self.swing = {-1: None, +1: None}
         self.shot_number = 0  # which shot of the drill is hit next
         self.serve_in_flight = False  # a serve is on its way to its first bounce
-        self.handed_over = {-1: None, +1: None}
         self._plan(-1, FEED_TIME, *fly(toss, FEED_VELOCITY, STILL, FEED_TIME))
 
-    def _plan(self, side, delay, contact, velocity, spin):
-        """Schedule the stroke of `side` for a ball arriving after `delay`."""
+    def _plan(self, side, contact_time, contact, velocity, spin):
+        """Plan the stroke of `side` for a ball arriving at `contact_time`, and
+        hand the swing to the engine."""
         shot = self.drill.shot(self.shot_number)
         receiver = -side
         landing = (
@@ -139,26 +149,41 @@ class Rally:
             return
         normal, paddle_velocity = planned
         face_centre = contact - RADIUS * normal
-        self.swing[side] = (
-            self.elapsed + delay,
-            face_centre,
-            normal,
-            paddle_velocity,
+        self.swing[side] = (contact_time, face_centre, normal, paddle_velocity)
+        paddle = self.paddle[side]
+        self.sim.schedule_paddle(
+            paddle,
+            contact_time - SWING_LEAD,
+            _t3(face_centre - paddle_velocity * SWING_LEAD),
+            _t3(normal),
+            _t3(paddle_velocity),
+        )
+        self.sim.schedule_paddle(
+            paddle,
+            contact_time + SWING_FOLLOW,
+            _t3(face_centre + paddle_velocity * SWING_FOLLOW),
+            _t3(normal),
+            _t3(STILL),
         )
 
-    def _swinging(self, side):
+    def _in_engine_hands(self, side):
+        """Whether the engine moves this paddle now: from shortly before the
+        swing starts, so Python never overwrites a pose about to be applied,
+        until the swing ends."""
         swing = self.swing[side]
         if swing is None:
             return False
-        since_contact = self.elapsed - swing[0]
-        return -SWING_LEAD <= since_contact <= SWING_FOLLOW
+        since_contact = self.now - swing[0]
+        return -SWING_LEAD - HANDOVER_MARGIN <= since_contact <= SWING_FOLLOW
 
     def paddle_pose(self, side):
         """Position, normal and velocity of the paddle of `side` right now."""
-        if self._swinging(side):
-            contact_time, face_centre, normal, velocity = self.swing[side]
-            since_contact = self.elapsed - contact_time
-            return face_centre + velocity * since_contact, normal, velocity
+        swing = self.swing[side]
+        if swing is not None:
+            contact_time, face_centre, normal, velocity = swing
+            since_contact = self.now - contact_time
+            if -SWING_LEAD <= since_contact <= SWING_FOLLOW:
+                return face_centre + velocity * since_contact, normal, velocity
         position, facing = self.waiting[side]
         return position, facing, STILL
 
@@ -166,60 +191,62 @@ class Rally:
         """Move the waiting paddle towards where its next swing starts."""
         position, facing = self.waiting[side]
         swing = self.swing[side]
-        if swing is not None and self.elapsed < swing[0] - SWING_LEAD:
+        if swing is not None and self.now < swing[0]:
             contact_time, face_centre, normal, velocity = swing
             goal = face_centre - velocity * SWING_LEAD
             goal_facing = normal
-            time_left = contact_time - SWING_LEAD - self.elapsed
+            time_left = contact_time - SWING_LEAD - self.now
         else:
             goal, goal_facing = READY_AT[side], READY_FACING[side]
             time_left = RECOVERY_TIME
-        share = min(1.0, dt / max(time_left, dt))
+        share = min(1.0, dt / max(time_left, dt, 1e-9))
         position = position + (goal - position) * share
         facing = facing + (goal_facing - facing) * share
         self.waiting[side] = (position, facing / np.linalg.norm(facing))
 
-    def advance(self, dt):
-        dt = min(dt, 0.05)
-        for side in (-1, +1):
-            if self._swinging(side):
-                # The engine carries a swinging paddle forward by itself, so
-                # the pose is handed over once, when the swing starts.
-                pos, normal, vel = self.paddle_pose(side)
-                self.waiting[side] = (pos, normal)
-                if self.handed_over[side] is not self.swing[side]:
-                    self.sim.set_paddle(
-                        self.paddle[side], _t3(pos), _t3(normal), _t3(vel)
-                    )
-                    self.handed_over[side] = self.swing[side]
-            else:
-                self._glide(side, dt)
-                pos, normal, vel = self.paddle_pose(side)
-                self.sim.set_paddle(self.paddle[side], _t3(pos), _t3(normal), _t3(vel))
-                self.handed_over[side] = None
-        events = self.sim.step(dt)
-        self.elapsed += dt
-
-        position = np.array(self.sim.ball_position())
-        velocity = np.array(self.sim.ball_velocity())
-        spin = np.array(self.sim.ball_spin())
-
-        if "hit_paddle" in events:
+    def _receive(self, event):
+        """React to one collision, read at the instant it happened."""
+        if event.event == "hit_paddle":
             self.hits += 1
             self.serve_in_flight = self.drill.shot(self.shot_number).serve
             self.shot_number += 1
         # The receiver reads the ball when it leaves the paddle, or, for a
         # serve, when it leaves the server's half of the table.
-        served = self.serve_in_flight and "bounce_table" in events
-        if served or ("hit_paddle" in events and not self.serve_in_flight):
+        served = self.serve_in_flight and event.event == "bounce_table"
+        if served or (event.event == "hit_paddle" and not self.serve_in_flight):
             self.serve_in_flight = False
-            receiver = +1 if velocity[0] > 0 else -1
-            arrival = predict_arrival(position, velocity, spin, receiver)
+            receiver = +1 if event.vel[0] > 0 else -1
+            arrival = predict_arrival(
+                np.array(event.pos), np.array(event.vel), np.array(event.spin), receiver
+            )
             if arrival is None:
                 self.swing[receiver] = None
             else:
-                self._plan(receiver, *arrival)
+                delay, *ball = arrival
+                self._plan(receiver, event.t + delay, *ball)
 
+    def update(self, events):
+        """Catch up with the engine: react to `events`, the collisions since
+        the last update, and move the waiting paddles. Returns `events`."""
+        for event in events:
+            self._receive(event)
+
+        now = self.sim.time
+        dt = max(now - self.now, 0.0)
+        self.now = now
+        self.elapsed += dt
+        for side in (-1, +1):
+            if self._in_engine_hands(side):
+                self.waiting[side] = self.paddle_pose(side)[:2]
+            else:
+                self._glide(side, dt)
+                position, facing = self.waiting[side]
+                self.sim.set_paddle(
+                    self.paddle[side], _t3(position), _t3(facing), _t3(STILL)
+                )
+
+        position = np.array(self.sim.ball_position())
+        spin = np.array(self.sim.ball_spin())
         self.trail.append(_t3(position))
         spin_rate = float(np.linalg.norm(spin))
         if spin_rate > 1e-6:
@@ -438,7 +465,19 @@ def main():
     screenshot = sys.argv[2] if len(sys.argv) > 2 else None
 
     dims = WORLD.table_dimensions()
-    rally = Rally(drill)
+    paused = not screenshot
+    speed_factor = 1.0
+
+    def new_rally():
+        rally = Rally(drill)
+        # A screenshot is stepped frame by frame, so it is the same every time
+        if not screenshot:
+            rally.sim.set_paused(paused)
+            rally.sim.set_speed(speed_factor)
+            rally.sim.start_clock()
+        return rally
+
+    rally = new_rally()
 
     flags = rl.FLAG_VSYNC_HINT | rl.FLAG_MSAA_4X_HINT | rl.FLAG_WINDOW_RESIZABLE
     rl.set_config_flags(flags)
@@ -451,17 +490,18 @@ def main():
     rt_size = (0, 0)
     rt = None
     frame = 0
-    paused = not screenshot
-    speed_factor = 1.0
     while not rl.window_should_close():
         if rl.is_key_pressed(rl.KEY_SPACE):
             paused = not paused
+            rally.sim.set_paused(paused)
         if rl.is_key_pressed(rl.KEY_DOWN):
             speed_factor = max(speed_factor / 2, 1 / 16)
+            rally.sim.set_speed(speed_factor)
         if rl.is_key_pressed(rl.KEY_UP):
             speed_factor = min(speed_factor * 2, 1.0)
+            rally.sim.set_speed(speed_factor)
         if rl.is_key_pressed(rl.KEY_R):
-            rally = Rally(drill)
+            rally = new_rally()
         sw, sh = rl.get_screen_width(), rl.get_screen_height()
         panel_side, panel_top, panel_3d = layout(sw, sh)
         if (panel_3d[2], panel_3d[3]) != rt_size:
@@ -472,11 +512,10 @@ def main():
         side_proj = make_proj(panel_side, -2.7, 2.7, 0.0, 1.8)
         top_proj = make_proj(panel_top, -2.7, 2.7, -1.0, 1.0)
 
-        dt = 1 / 120 if screenshot else rl.get_frame_time() * speed_factor
-        if not paused:
-            rally.advance(dt)
-        elif rl.is_key_pressed(rl.KEY_RIGHT):
-            rally.advance(1 / 120 * speed_factor)
+        # The engine runs on its own clock; the window only catches up with it
+        if screenshot or (paused and rl.is_key_pressed(rl.KEY_RIGHT)):
+            rally.sim.step(1 / 120 * speed_factor)
+        rally.update(rally.sim.take_events())
         cam.update()
 
         draw_3d(rt, cam.camera(), dims, rally)

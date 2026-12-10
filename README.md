@@ -69,8 +69,6 @@ The pace and spin of every stroke are chosen by hand, not measured.
   difference on its last line.
 - A ball at rest on a surface is not held there. Below 0.15 m/s it is declared
   settled.
-- A paddle is checked for contact once per frame, so landing points move by a
-  few centimetres with the frame rate.
 - The coefficients of the net are estimates. No measurement of a table tennis
   ball striking a net was found.
 

@@ -10,8 +10,9 @@ from drill import load_drill
 
 
 # usage: python checks/rally.py <drill file>
-# Runs a drill without a window for 60 s at several frame rates and prints how many paddle hits it had, how many rallies were lost and
-# where the ball landed on each side.
+# Runs a drill without a window for 60 s, stepping the engine by hand at several
+# frame rates, and prints how many paddle hits it had, how many rallies were
+# lost and where the ball landed on each side, at the instant of each bounce.
 SECONDS = 60.0
 DRILL = load_drill(sys.argv[1])
 
@@ -23,12 +24,12 @@ def run(frame, jitter):
     elapsed = 0.0
     while elapsed < SECONDS:
         dt = frame * (random.uniform(0.6, 1.4) if jitter else 1.0)
-        events = rally.advance(dt)
+        rally.sim.step(dt)
         elapsed += dt
-        position = rally.sim.ball_position()
-        if "bounce_table" in events:
-            side = +1 if position[0] > 0 else -1
-            landings[side].append((position[0], position[2]))
+        for event in rally.update(rally.sim.take_events()):
+            if event.event == "bounce_table":
+                side = +1 if event.pos[0] > 0 else -1
+                landings[side].append((event.pos[0], event.pos[2]))
     return rally, landings
 
 
