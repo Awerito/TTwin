@@ -9,16 +9,6 @@ dependencies = [
     "tt-py",
 ]
 
-[dependency-groups]
-# what oak/ imports; installed with `uv sync --group oak`
-oak = [
-    "depthai>=2.10,<3.0",
-    "open3d",
-    "opencv-python",
-    "python-dotenv",
-    "torch",
-]
-
 [tool.uv]
 # a set of scripts, not an installable package
 package = false

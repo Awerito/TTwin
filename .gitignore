@@ -39,12 +39,5 @@ Thumbs.db
 .env.local
 *.local
 
-# ML Models (downloaded automatically)
-*.pt
-*.onnx
-*.task
-.depthai_cached_models/
-oak/models/
-
 # Logs
 *.log

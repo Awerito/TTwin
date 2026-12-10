@@ -111,7 +111,6 @@ tt-py/      Python bindings, module tt_physics
 viewer/     the player, the rally window, and the drills in viewer/drills/
 checks/     scripts that compare the engine, the player and the notes
 docs/       the physics notes: PDF, chapter sources, build scripts
-oak/        camera pose tracking, not connected to the simulator
 ```
 
 ## Checks
@@ -128,15 +127,6 @@ uv run python checks/rally.py viewer/drills/serve-push-loop-drive.toml   # 60 s 
 Eight chapters, each building on the previous one: gravity and a first loop,
 drag, spin, a more accurate step, the bounce, the paddle, contact inside a step,
 and the net. The code printed in them is in `docs/notes/_work/` and runs.
-
-## Camera
-
-`oak/` holds pose tracking for an OAK-D Pro W PoE camera. It does not feed the
-simulator. See [oak/README.md](oak/README.md).
-
-```bash
-uv sync --group oak
-```
 
 ## License
 
