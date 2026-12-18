@@ -6,11 +6,12 @@ follows a script of positions: each time the ball leaves a paddle, the other
 player predicts where it will arrive and works out the stroke the drill asks
 for (see player.py). The engine resolves every flight, bounce and hit.
 
-Views: 3D (free orbital camera) + side (x-y) + top (x-z). Resizable window.
+Views: 3D (free camera) + side (x-y) + top (x-z). Resizable window.
 The window opens paused.
 
-Keys: space pauses and resumes, down and up halve and double the speed,
-right advances one frame while paused, R starts the drill again.
+Keys: a left click pauses and resumes, down and up halve and double the
+speed, right advances one frame while paused, R starts the drill again. The
+mouse turns the camera, WASD moves it, space and shift raise and lower it.
 
 Usage:
     python viewer/simulate.py viewer/drills/top-vs-top.toml            # window
@@ -267,27 +268,53 @@ class Rally:
         return events
 
 
-class OrbitCamera:
+CAMERA_SPEED = 2.0  # m/s while a movement key is held
+
+
+class FreeCamera:
+    """A first-person camera: the mouse turns it, the keys move it."""
+
     def __init__(self, target):
-        self.target = target
-        self.az = -1.05
-        self.el = 0.42
-        self.dist = 7.0
+        # Starts 7 m from `target`, looking at it
+        azimuth, elevation, distance = -1.05, 0.42, 7.0
+        self.position = rl.Vector3(
+            target.x + distance * math.cos(elevation) * math.cos(azimuth),
+            target.y + distance * math.sin(elevation),
+            target.z + distance * math.cos(elevation) * math.sin(azimuth),
+        )
+        self.yaw = azimuth + math.pi
+        self.pitch = -elevation
+
+    def forward(self):
+        return (
+            math.cos(self.pitch) * math.cos(self.yaw),
+            math.sin(self.pitch),
+            math.cos(self.pitch) * math.sin(self.yaw),
+        )
 
     def update(self):
-        if rl.is_mouse_button_down(rl.MOUSE_BUTTON_RIGHT):
-            d = rl.get_mouse_delta()
-            self.az += d.x * 0.006
-            self.el = max(0.05, min(1.45, self.el - d.y * 0.006))
-        self.dist = max(1.6, min(11.0, self.dist - rl.get_mouse_wheel_move() * 0.4))
+        d = rl.get_mouse_delta()
+        self.yaw += d.x * 0.003
+        self.pitch = max(-1.5, min(1.5, self.pitch - d.y * 0.003))
+        # WASD along the ground in the direction looked at, space and shift
+        # straight up and down
+        ahead = rl.is_key_down(rl.KEY_W) - rl.is_key_down(rl.KEY_S)
+        right = rl.is_key_down(rl.KEY_D) - rl.is_key_down(rl.KEY_A)
+        up = rl.is_key_down(rl.KEY_SPACE) - rl.is_key_down(rl.KEY_LEFT_SHIFT)
+        step = CAMERA_SPEED * rl.get_frame_time()
+        cos_yaw, sin_yaw = math.cos(self.yaw), math.sin(self.yaw)
+        self.position = rl.Vector3(
+            self.position.x + (ahead * cos_yaw - right * sin_yaw) * step,
+            self.position.y + up * step,
+            self.position.z + (ahead * sin_yaw + right * cos_yaw) * step,
+        )
 
     def camera(self):
-        cx = self.target.x + self.dist * math.cos(self.el) * math.cos(self.az)
-        cy = self.target.y + self.dist * math.sin(self.el)
-        cz = self.target.z + self.dist * math.cos(self.el) * math.sin(self.az)
+        fx, fy, fz = self.forward()
+        p = self.position
         return rl.Camera3D(
-            rl.Vector3(cx, cy, cz),
-            self.target,
+            p,
+            rl.Vector3(p.x + fx, p.y + fy, p.z + fz),
             rl.Vector3(0, 1, 0),
             45.0,
             rl.CAMERA_PERSPECTIVE,
@@ -442,8 +469,14 @@ def draw_hud(panel_3d, rally, paused, speed_factor):
     sw = rl.get_screen_width()
     rl.draw_fps(sw - 100, 16)
     rl.draw_text(
-        "space: pause   down/up: speed   right: one frame   R: restart"
-        "   .   right-drag: orbit   wheel: zoom",
+        "click: pause  down/up: speed  right: one frame  R: restart",
+        px + 14,
+        rl.get_screen_height() - 48,
+        16,
+        C_DIM,
+    )
+    rl.draw_text(
+        "mouse: look  WASD, space, shift: move  Esc: quit",
         px + 14,
         rl.get_screen_height() - 28,
         16,
@@ -485,13 +518,14 @@ def main():
     rl.set_target_fps(120)
     if not screenshot:
         rl.maximize_window()
-    cam = OrbitCamera(rl.Vector3(0, 0.85, 0))
+        rl.disable_cursor()
+    cam = FreeCamera(rl.Vector3(0, 0.85, 0))
 
     rt_size = (0, 0)
     rt = None
     frame = 0
     while not rl.window_should_close():
-        if rl.is_key_pressed(rl.KEY_SPACE):
+        if rl.is_mouse_button_pressed(rl.MOUSE_BUTTON_LEFT):
             paused = not paused
             rally.sim.set_paused(paused)
         if rl.is_key_pressed(rl.KEY_DOWN):
@@ -516,7 +550,9 @@ def main():
         if screenshot or (paused and rl.is_key_pressed(rl.KEY_RIGHT)):
             rally.sim.step(1 / 120 * speed_factor)
         rally.update(rally.sim.take_events())
-        cam.update()
+        # A screenshot keeps the starting view, whatever the mouse does
+        if not screenshot:
+            cam.update()
 
         draw_3d(rt, cam.camera(), dims, rally)
         rl.begin_drawing()

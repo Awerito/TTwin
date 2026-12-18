@@ -16,16 +16,19 @@ uv run python viewer/simulate.py viewer/drills/serve-push-loop-drive.toml
 ```
 
 `uv sync` builds the engine. The window opens paused, in a 3D view, a side view
-and a top view. Press space: player 1 serves short with sidespin, player 2
+and a top view. Click: player 1 serves short with sidespin, player 2
 pushes it long, player 1 loops it, and then both drive forehand to forehand.
 
 | Key | What it does |
 |-----|--------------|
-| space | pause and resume |
+| left click | pause and resume |
 | down, up | halve and double the speed, between 1/16 and 1 |
 | right | advance one frame while paused |
 | R | start the drill again |
-| right-drag, wheel | orbit and zoom the 3D camera |
+| mouse | turn the 3D camera |
+| W, A, S, D | move the camera along the ground |
+| space, shift | raise and lower the camera |
+| Esc | close the window |
 
 ## Drills
 
